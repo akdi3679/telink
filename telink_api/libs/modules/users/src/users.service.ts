@@ -23,7 +23,12 @@ export class UsersService {
 
     const data: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(dto)) {
-      if (v !== undefined) data[k] = v;
+      if (v === undefined) continue;
+      if (k === 'dateOfBirth') {
+        data[k] = new Date(v as string);
+      } else {
+        data[k] = v;
+      }
     }
 
     const profile = await this.prisma.profile.update({

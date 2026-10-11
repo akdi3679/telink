@@ -21,3 +21,8 @@ process.env.DPOP_ENFORCED = 'false';
 // Step-up enforcement off during tests by default. Tests that want to
 // exercise the enforcement path flip it in-memory per test.
 process.env.STEPUP_ENFORCED = 'false';
+
+// Medical encryption key for tests. Base64 of 32 zero bytes.
+// NEVER used in production — production reads MEDICAL_MASTER_KEY from .env.
+process.env.MEDICAL_MASTER_KEY =
+  'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';

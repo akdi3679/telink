@@ -443,7 +443,8 @@ They push back on missing scope — if you skip fields or sections, they will no
 - ✅ Change password page (`/profile/change-password`) + backend `POST /auth/password/change`
 - ✅ Delete account page (`/profile/delete-account`) + backend `DELETE /auth/account`
 - ✅ Two-factor placeholder page (`/profile/2fa`) explaining passkeys vs TOTP
-
+- ✅ Delete-account step-up enforcement (backend guard + mobile `requireStepUp`)
+- ✅ Fix: `requireStepUp` no longer trusts stale Riverpod cache (`ref.invalidate(stepUpStatusProvider)` before read)
 ### Still missing
 
 | Item | Where | Effort |
@@ -470,12 +471,17 @@ They push back on missing scope — if you skip fields or sections, they will no
 | Step-up verification | ✅ |
 | Login activity log | ✅ |
 | Logout confirmation | ✅ |
+Change password	✅
+Delete account (step-up + confirm + API)	✅
+Delete account (cancel step-up = no-op)	✅
+Delete account (wrong answers = rejected)	✅
+Delete account (already-elevated = skip dialog)	✅
+2FA placeholder page	✅
 
 ### Not yet verified on phone
+- Passkey native flow (still coming-soon sheet)
+- Mobile DPoP (uses stub, server has enforcement off)
 
-- Change password (just added — needs test)
-- Delete account (just added — needs test)
-- 2FA page (just added — needs test)
 - Passkey native flow (still coming-soon sheet)
 - Mobile DPoP (uses stub, server has enforcement off)
 14. TL;DR for a new AI

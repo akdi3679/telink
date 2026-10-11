@@ -7,5 +7,6 @@ export * from './roles.guard';
 export * from './jwt-auth.guard';
 export * from './current-user.decorator';
 export * from './crypto.service';
+export * from './medical-crypto.service';
 export * from './dpop.service';
 export * from './dpop.decorator';

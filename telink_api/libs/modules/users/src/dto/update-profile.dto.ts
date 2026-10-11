@@ -5,6 +5,11 @@ import {
   Length,
   MaxLength,
   IsUrl,
+  IsInt,
+  IsNumber,
+  IsDateString,
+  Max,
+  Min,
 } from 'class-validator';
 
 export class UpdateProfileDto {
@@ -67,4 +72,31 @@ export class UpdateProfileDto {
   @IsArray()
   @IsString({ each: true })
   categories?: string[];
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(168)
+  timeOfWeek?: number;
+
+  @IsOptional()
+  @IsDateString()
+  dateOfBirth?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  address?: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  lat?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  lng?: number;
 }

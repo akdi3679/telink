@@ -8,6 +8,7 @@ import { AdminSecurityEventsController } from './admin-security-events.controlle
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { RolesGuard } from './roles.guard';
 import { CryptoService } from './crypto.service';
+import { MedicalCryptoService } from './medical-crypto.service';
 import { DpopService } from './dpop.service';
 
 @Global()
@@ -25,6 +26,7 @@ import { DpopService } from './dpop.service';
   controllers: [AdminSecurityEventsController],
   providers: [
     CryptoService,
+    MedicalCryptoService,
     DpopService,
     TokenService,
     SecurityEventWriter,
@@ -35,6 +37,7 @@ import { DpopService } from './dpop.service';
   exports: [
     JwtModule,
     CryptoService,
+    MedicalCryptoService,
     DpopService,
     TokenService,
     SecurityEventWriter,

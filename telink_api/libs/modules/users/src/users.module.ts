@@ -1,10 +1,13 @@
 import { Module } from '@nestjs/common';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
+import { ProfileController } from './profile.controller';
+import { ProfileService } from './profile.service';
+import { ProfileCompletionService } from './profile-completion.service';
 
 @Module({
-  controllers: [UsersController],
-  providers: [UsersService],
-  exports: [UsersService],
+  controllers: [UsersController, ProfileController],
+  providers: [UsersService, ProfileService, ProfileCompletionService],
+  exports: [UsersService, ProfileService],
 })
 export class UsersModule {}
