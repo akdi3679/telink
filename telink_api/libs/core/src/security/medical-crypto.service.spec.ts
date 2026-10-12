@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MedicalCryptoService } from './medical-crypto.service';
 
@@ -7,6 +8,19 @@ const KEY = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
 describe('MedicalCryptoService', () => {
   let service: MedicalCryptoService;
   let config: { get: jest.Mock };
+
+  beforeAll(() => {
+    // Silence Nest logger in this spec. Two tests below deliberately trigger
+    // decryption failures (wrong key, tampered ciphertext) and expect the
+    // service to return null. The service logs an ERROR before returning null,
+    // which is correct in production but noisy in test output.
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+  });
+
+  afterAll(() => {
+    jest.restoreAllMocks();
+  });
 
   beforeEach(async () => {
     config = { get: jest.fn((k: string) => (k === 'MEDICAL_MASTER_KEY' ? KEY : undefined)) };

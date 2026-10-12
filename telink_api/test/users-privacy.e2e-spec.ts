@@ -5,7 +5,9 @@ import { createHmac } from 'crypto';
 import { AppModule } from '../apps/api/src/app.module';
 import { PrismaService } from '@telink/core';
 
-jest.setTimeout(180000);
+// First-file-in-run can pay a cold Supabase pooler wake-up. Give beforeAll
+// plenty of room.
+jest.setTimeout(300000);
 
 const rand = () => String(Math.floor(Math.random() * 1_000_000)).padStart(6, '0');
 
@@ -64,6 +66,7 @@ describe('Users privacy (e2e)', () => {
 
   beforeAll(async () => {
     process.env.NODE_ENV = 'test';
+    const t0 = Date.now();
     const mod = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = mod.createNestApplication();
     app.useGlobalPipes(
@@ -75,10 +78,18 @@ describe('Users privacy (e2e)', () => {
     );
     await app.init();
     prisma = app.get(PrismaService);
+    // eslint-disable-next-line no-console
+    console.log(`[users-privacy] bootstrap: ${Date.now() - t0}ms`);
 
-    owner = await signup(app, prisma, PHONE_A, EMAIL_A, '111111');
-    viewer = await signup(app, prisma, PHONE_B, EMAIL_B, '222222');
-  });
+    const t1 = Date.now();
+    // Parallel signups — halves the round-trip count under a cold pool.
+    [owner, viewer] = await Promise.all([
+      signup(app, prisma, PHONE_A, EMAIL_A, '111111'),
+      signup(app, prisma, PHONE_B, EMAIL_B, '222222'),
+    ]);
+    // eslint-disable-next-line no-console
+    console.log(`[users-privacy] signups: ${Date.now() - t1}ms`);
+  }, 280000);
 
   afterAll(async () => {
     try {
@@ -96,7 +107,7 @@ describe('Users privacy (e2e)', () => {
       });
     } catch { /* ignore */ }
     if (app) await app.close();
-  });
+  }, 60000);
 
   it('no prefs row -> stranger sees phone + email', async () => {
     const res = await request(app.getHttpServer())
@@ -108,7 +119,6 @@ describe('Users privacy (e2e)', () => {
   });
 
   it('owner always sees own phone + email regardless of prefs', async () => {
-    // Set strict prefs
     await request(app.getHttpServer())
       .put('/profile/preferences/privacy')
       .set('Authorization', `Bearer ${owner.token}`)
