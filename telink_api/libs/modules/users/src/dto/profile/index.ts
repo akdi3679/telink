@@ -6,3 +6,8 @@ export * from './interest.dto';
 export * from './travel.dto';
 export * from './formation.dto';
 export * from './associated-name.dto';
+export * from './medical.dto';
+export * from './earnings.dto';
+export * from './call-sms-prefs.dto';
+export * from './privacy-prefs.dto';
+export * from './notification-prefs.dto';

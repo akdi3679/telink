@@ -8,9 +8,14 @@ import {
   IsInt,
   IsNumber,
   IsDateString,
+  Matches,
   Max,
   Min,
 } from 'class-validator';
+
+// Preset format: "preset:<category>:<id>" or "initials:auto".
+// The client maps this string to a bundled asset. No uploads.
+const PRESET_REGEX = /^(preset:[a-z0-9_-]{1,40}:[a-z0-9_-]{1,40}|initials:auto)$/;
 
 export class UpdateProfileDto {
   @IsOptional()
@@ -62,6 +67,22 @@ export class UpdateProfileDto {
   @IsUrl({ require_tld: false })
   @MaxLength(500)
   bannerUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(PRESET_REGEX, {
+    message:
+      'photoPreset must match "preset:<category>:<id>" or "initials:auto"',
+  })
+  photoPreset?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(PRESET_REGEX, {
+    message:
+      'bannerPreset must match "preset:<category>:<id>" or "initials:auto"',
+  })
+  bannerPreset?: string;
 
   @IsOptional()
   @IsArray()

@@ -5,3 +5,5 @@ export * from './profile.service';
 export * from './profile-completion.service';
 export * from './profile-items.controller';
 export * from './profile-items.service';
+export * from './profile-single.controller';
+export * from './profile-single.service';

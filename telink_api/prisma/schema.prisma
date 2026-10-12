@@ -59,6 +59,8 @@ model Profile {
   photoUrl      String?  @map("photo_url")
   bannerUrl     String?  @map("banner_url")
   languages     String[] @default([])
+  photoPreset   String?  @map("photo_preset")
+  bannerPreset  String?  @map("banner_preset")
   categories    String[] @default([])
 
   // P3 additions
