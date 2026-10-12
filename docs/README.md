@@ -13,7 +13,8 @@ Every feature we ship has a file here. Format is fixed (see `features/_template.
 
 | Feature | File | Status |
 |---|---|---|
-| Auth (signup + login) | `features/auth.md` | 🔄 Being reworked to OIDC |
+| Auth (signup + login) | `features/auth.md` | OK — OIDC + DPoP + passkeys + step-up |
+| Profile | `features/profile.md` | OK — P3 complete |
 
 ## How to update these docs
 

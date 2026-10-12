@@ -28,7 +28,10 @@ export class UsersController {
   }
 
   @Get(':id')
-  getById(@Param('id') id: string) {
-    return this.users.getPublic(id);
+  getById(
+    @Param('id') id: string,
+    @CurrentUser() viewer: JwtPayload,
+  ) {
+    return this.users.getPublic(id, viewer.sub, viewer.role);
   }
 }
