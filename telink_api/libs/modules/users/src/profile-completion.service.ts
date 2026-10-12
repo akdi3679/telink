@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@telink/core';
 
 export interface CompletionSection {
@@ -19,61 +19,60 @@ export class ProfileCompletionService {
   constructor(private readonly prisma: PrismaService) {}
 
   async compute(userId: string): Promise<CompletionResult> {
-    const [
-      profile,
-      medical,
-      earnings,
-      prefsCount,
-      skillsCount,
-      eduCount,
-      expCount,
-      hobCount,
-      intCount,
-      trvCount,
-      frmCount,
-      assocCount,
-    ] = await Promise.all([
-      this.prisma.profile.findUnique({ where: { userId } }),
-      this.prisma.userMedical.findUnique({ where: { userId } }),
-      this.prisma.userEarnings.findUnique({ where: { userId } }),
-      this.countPrefs(userId),
-      this.prisma.userSkill.count({ where: { userId } }),
-      this.prisma.userEducation.count({ where: { userId } }),
-      this.prisma.userExperience.count({ where: { userId } }),
-      this.prisma.userHobby.count({ where: { userId } }),
-      this.prisma.userInterest.count({ where: { userId } }),
-      this.prisma.userTravel.count({ where: { userId } }),
-      this.prisma.userFormation.count({ where: { userId } }),
-      this.prisma.userAssociatedName.count({ where: { userId } }),
-    ]);
+    // Single round-trip. Fetch the user plus every relation we count.
+    // We only select `id` from the list relations to keep payload small.
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        profile: true,
+        medical: true,
+        earnings: true,
+        callSmsPrefs: true,
+        privacyPrefs: true,
+        notificationPrefs: true,
+        skills: { select: { id: true } },
+        education: { select: { id: true } },
+        experiences: { select: { id: true } },
+        hobbies: { select: { id: true } },
+        interests: { select: { id: true } },
+        travels: { select: { id: true } },
+        formations: { select: { id: true } },
+        associatedNames: { select: { id: true } },
+      },
+    });
+    if (!user) throw new NotFoundException('User not found');
+
+    const prefsCount =
+      (user.callSmsPrefs ? 1 : 0) +
+      (user.privacyPrefs ? 1 : 0) +
+      (user.notificationPrefs ? 1 : 0);
 
     const sections: CompletionSection[] = [
-      this.baseSection(profile as Record<string, unknown> | null),
-      this.medicalSection(medical as Record<string, unknown> | null),
-      this.singleSection('earnings', 'Earnings', (earnings as { hourlyRate?: unknown } | null)?.hourlyRate != null),
-      this.countSection('skills', 'Skills', skillsCount),
-      this.countSection('education', 'Education', eduCount),
-      this.countSection('experience', 'Experience', expCount),
-      this.countSection('hobbies', 'Hobbies', hobCount),
-      this.countSection('interests', 'Interests', intCount),
-      this.countSection('travels', 'Travels', trvCount),
-      this.countSection('formations', 'Formations', frmCount),
-      this.countSection('associated-names', 'Associated names', assocCount),
+      this.baseSection(user.profile as Record<string, unknown> | null),
+      this.medicalSection(user.medical as Record<string, unknown> | null),
+      this.singleSection(
+        'earnings',
+        'Earnings',
+        (user.earnings as { hourlyRate?: unknown } | null)?.hourlyRate != null,
+      ),
+      this.countSection('skills', 'Skills', user.skills.length),
+      this.countSection('education', 'Education', user.education.length),
+      this.countSection('experience', 'Experience', user.experiences.length),
+      this.countSection('hobbies', 'Hobbies', user.hobbies.length),
+      this.countSection('interests', 'Interests', user.interests.length),
+      this.countSection('travels', 'Travels', user.travels.length),
+      this.countSection('formations', 'Formations', user.formations.length),
+      this.countSection(
+        'associated-names',
+        'Associated names',
+        user.associatedNames.length,
+      ),
       this.singleSection('preferences', 'Preferences', prefsCount > 0),
     ];
 
     const sum = sections.reduce((a, s) => a + s.filled / s.total, 0);
     const percent = Math.round((sum / sections.length) * 100);
     return { percent, sections };
-  }
-
-  private async countPrefs(userId: string): Promise<number> {
-    const [a, b, c] = await Promise.all([
-      this.prisma.userCallSmsPrefs.findUnique({ where: { userId } }),
-      this.prisma.userPrivacyPrefs.findUnique({ where: { userId } }),
-      this.prisma.userNotificationPrefs.findUnique({ where: { userId } }),
-    ]);
-    return (a ? 1 : 0) + (b ? 1 : 0) + (c ? 1 : 0);
   }
 
   private baseSection(p: Record<string, unknown> | null): CompletionSection {
@@ -103,7 +102,13 @@ export class ProfileCompletionService {
       if (isFilled) filled += 1;
       else missing.push(f);
     }
-    return { key: 'base', label: 'Basic profile', filled, total: fields.length, missing };
+    return {
+      key: 'base',
+      label: 'Basic profile',
+      filled,
+      total: fields.length,
+      missing,
+    };
   }
 
   private medicalSection(
@@ -135,11 +140,7 @@ export class ProfileCompletionService {
     };
   }
 
-  private countSection(
-    key: string,
-    label: string,
-    n: number,
-  ): CompletionSection {
+  private countSection(key: string, label: string, n: number): CompletionSection {
     return {
       key,
       label,

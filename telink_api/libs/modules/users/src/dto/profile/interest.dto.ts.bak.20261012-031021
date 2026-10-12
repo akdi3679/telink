@@ -1,0 +1,13 @@
+import { IsString, Length } from 'class-validator';
+
+export class CreateInterestDto {
+  @IsString()
+  @Length(1, 60)
+  name!: string;
+}
+
+export class UpdateInterestDto {
+  @IsString()
+  @Length(1, 60)
+  name!: string;
+}

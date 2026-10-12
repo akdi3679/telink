@@ -4,10 +4,17 @@ import { UsersService } from './users.service';
 import { ProfileController } from './profile.controller';
 import { ProfileService } from './profile.service';
 import { ProfileCompletionService } from './profile-completion.service';
+import { ProfileItemsController } from './profile-items.controller';
+import { ProfileItemsService } from './profile-items.service';
 
 @Module({
-  controllers: [UsersController, ProfileController],
-  providers: [UsersService, ProfileService, ProfileCompletionService],
-  exports: [UsersService, ProfileService],
+  controllers: [UsersController, ProfileController, ProfileItemsController],
+  providers: [
+    UsersService,
+    ProfileService,
+    ProfileCompletionService,
+    ProfileItemsService,
+  ],
+  exports: [UsersService, ProfileService, ProfileItemsService],
 })
 export class UsersModule {}
