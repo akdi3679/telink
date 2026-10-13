@@ -7,3 +7,6 @@ export * from './profile-items.controller';
 export * from './profile-items.service';
 export * from './profile-single.controller';
 export * from './profile-single.service';
+export * from './job-titles.controller';
+export * from './job-titles.service';
+export * from './avatar.controller';

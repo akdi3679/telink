@@ -439,3 +439,22 @@ model UserAssociatedName {
   @@index([userId])
   @@map("user_associated_names")
 }
+
+// =============================================================================
+// Job title catalog (P3-S5) — ESCO English occupations, self-hosted
+// =============================================================================
+
+model JobTitle {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  source      String   @default("esco")
+  code        String?  // ISCO-08 code
+  preferred   String   // preferred label
+  altLabels   String[] @default([]) @map("alt_labels")
+  description String?
+  iscoGroup   String?  @map("isco_group")
+  searchText  String   @map("search_text") // lowercase, contains preferred + alt labels
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([preferred])
+  @@map("job_titles")
+}

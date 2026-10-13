@@ -8,6 +8,9 @@ import { ProfileItemsController } from './profile-items.controller';
 import { ProfileItemsService } from './profile-items.service';
 import { ProfileSingleController } from './profile-single.controller';
 import { ProfileSingleService } from './profile-single.service';
+import { JobTitlesController } from './job-titles.controller';
+import { JobTitlesService } from './job-titles.service';
+import { AvatarController } from './avatar.controller';
 import { AuthModule } from '@telink/modules/auth';
 
 @Module({
@@ -17,6 +20,8 @@ import { AuthModule } from '@telink/modules/auth';
     ProfileController,
     ProfileItemsController,
     ProfileSingleController,
+    JobTitlesController,
+    AvatarController,
   ],
   providers: [
     UsersService,
@@ -24,7 +29,14 @@ import { AuthModule } from '@telink/modules/auth';
     ProfileCompletionService,
     ProfileItemsService,
     ProfileSingleService,
+    JobTitlesService,
   ],
-  exports: [UsersService, ProfileService, ProfileItemsService, ProfileSingleService],
+  exports: [
+    UsersService,
+    ProfileService,
+    ProfileItemsService,
+    ProfileSingleService,
+    JobTitlesService,
+  ],
 })
 export class UsersModule {}
