@@ -1,6 +1,14 @@
+/// Edit profile — full-page editor for the base profile fields.
+///
+/// Job title is now a searchable picker (ESCO catalog). Everything else is
+/// still free text. Backend endpoints unchanged: PATCH /users/me.
+library;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../providers/profile_providers.dart';
+import 'job_title_picker_page.dart';
 
 class ProfileEditPage extends ConsumerStatefulWidget {
   const ProfileEditPage({super.key});
@@ -10,6 +18,7 @@ class ProfileEditPage extends ConsumerStatefulWidget {
 }
 
 class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
+  final _jobTitle = TextEditingController();
   final _headline = TextEditingController();
   final _bio = TextEditingController();
   final _workTitle = TextEditingController();
@@ -25,6 +34,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
 
   @override
   void dispose() {
+    _jobTitle.dispose();
     _headline.dispose();
     _bio.dispose();
     _workTitle.dispose();
@@ -40,6 +50,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
     if (_seeded) return;
     final p = ref.read(myProfileProvider).valueOrNull?.profile;
     if (p == null) return;
+    _jobTitle.text = p.jobTitle;
     _headline.text = p.headline ?? '';
     _bio.text = p.bio ?? '';
     _workTitle.text = p.workTitle ?? '';
@@ -54,6 +65,17 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   List<String> _splitCsv(String s) =>
       s.split(',').map((x) => x.trim()).where((x) => x.isNotEmpty).toList();
 
+  Future<void> _pickJobTitle() async {
+    final result = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => JobTitlePickerPage(initial: _jobTitle.text),
+      ),
+    );
+    if (result != null && mounted) {
+      setState(() => _jobTitle.text = result);
+    }
+  }
+
   Future<void> _save() async {
     setState(() {
       _loading = true;
@@ -61,6 +83,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
     });
     try {
       await ref.read(profileRepositoryProvider).update({
+        'jobTitle': _jobTitle.text.trim(),
         'headline': _headline.text.trim(),
         'bio': _bio.text.trim(),
         'workTitle': _workTitle.text.trim(),
@@ -71,6 +94,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
         'categories': _splitCsv(_categories.text),
       });
       ref.invalidate(myProfileProvider);
+      ref.invalidate(myProfileFullProvider);
       if (!mounted) return;
       Navigator.of(context).pop();
     } catch (e) {
@@ -82,7 +106,6 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
 
   @override
   Widget build(BuildContext context) {
-    // Seed once when data is ready
     ref.watch(myProfileProvider);
     _seed();
 
@@ -92,6 +115,27 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
+            // Job title — searchable picker
+            InkWell(
+              onTap: _pickJobTitle,
+              child: InputDecorator(
+                decoration: const InputDecoration(
+                  labelText: 'Job title',
+                  helperText: 'Tap to search the job catalog',
+                  border: OutlineInputBorder(),
+                  suffixIcon: Icon(Icons.search),
+                ),
+                child: Text(
+                  _jobTitle.text.isEmpty ? 'Not set' : _jobTitle.text,
+                  style: TextStyle(
+                    color: _jobTitle.text.isEmpty
+                        ? Theme.of(context).hintColor
+                        : null,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
             TextField(
               controller: _headline,
               maxLength: 120,
