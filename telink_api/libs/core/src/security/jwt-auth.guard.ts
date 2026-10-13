@@ -11,6 +11,7 @@ import type { JWK } from 'jose';
 import { PrismaService } from '../database/prisma.service';
 import { DpopService } from './dpop.service';
 import { DPOP_EXEMPT_KEY } from './dpop.decorator';
+import { ALLOW_SIGNUP_SCOPE_KEY } from './allow-signup-scope.decorator';
 
 export interface JwtPayload {
   sub: string;
@@ -40,11 +41,17 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     const token = auth.slice('Bearer '.length).trim();
+    const allowSignup = this.reflector.getAllAndOverride<boolean>(
+      ALLOW_SIGNUP_SCOPE_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+
     let payload: JwtPayload;
     try {
       payload = await this.jwt.verifyAsync<JwtPayload>(token);
       if (payload.scope && payload.scope !== 'access') {
-        throw new UnauthorizedException('Wrong token type');
+        const ok = allowSignup && payload.scope === 'signup';
+        if (!ok) throw new UnauthorizedException('Wrong token type');
       }
     } catch {
       throw new UnauthorizedException('Invalid or expired token');
@@ -58,7 +65,9 @@ export class JwtAuthGuard implements CanActivate {
     ]);
     if (exempt) return true;
 
-    // Enforcement is off unless DPOP_ENFORCED=true in the environment.
+    // Signup-scoped tokens never carry a session or DPoP key.
+    if (payload.scope === 'signup') return true;
+
     const enforced = process.env.DPOP_ENFORCED === 'true';
     const proof = (req.headers['dpop'] as string | undefined) ?? undefined;
 

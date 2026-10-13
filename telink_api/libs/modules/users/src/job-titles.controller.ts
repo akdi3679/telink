@@ -1,13 +1,17 @@
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
-import { JwtAuthGuard } from '@telink/core';
+import { AllowSignupScope, JwtAuthGuard } from '@telink/core';
 import { JobTitlesService } from './job-titles.service';
 
 /**
- * Job title catalog. Public read (JWT required so it's not scraped anonymously,
- * but any authenticated user can search).
+ * Job title catalog (ESCO). Private — requires a JWT.
+ *
+ * Accepts both scope='access' (normal sessions) and scope='signup'
+ * (short-lived token issued after email verification, used during signup
+ * before the user has an access token).
  */
 @Controller('profile/job-titles')
 @UseGuards(JwtAuthGuard)
+@AllowSignupScope()
 export class JobTitlesController {
   constructor(private readonly jobTitles: JobTitlesService) {}
 

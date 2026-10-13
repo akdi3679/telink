@@ -9,4 +9,4 @@ export * from './current-user.decorator';
 export * from './crypto.service';
 export * from './medical-crypto.service';
 export * from './dpop.service';
-export * from './dpop.decorator';
+export * from './dpop.decorator';export * from './allow-signup-scope.decorator';

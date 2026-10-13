@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../profile/presentation/widgets/job_title_field.dart';
 import '../../data/models/role.dart';
 import '../providers/auth_providers.dart';
 import '../providers/signup_providers.dart';
@@ -41,7 +42,7 @@ class _SignupProfilePageState extends ConsumerState<SignupProfilePage> {
       return;
     }
     if (job.isEmpty) {
-      setState(() => _error = 'Job title is required');
+      setState(() => _error = 'Please pick a job title');
       return;
     }
 
@@ -83,6 +84,9 @@ class _SignupProfilePageState extends ConsumerState<SignupProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final flow = ref.watch(signupFlowProvider);
+
     return Scaffold(
       appBar: AppBar(title: const Text('Your profile')),
       body: SafeArea(
@@ -92,7 +96,7 @@ class _SignupProfilePageState extends ConsumerState<SignupProfilePage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text('Almost done',
-                  style: Theme.of(context).textTheme.headlineSmall),
+                  style: theme.textTheme.headlineSmall),
               const SizedBox(height: 8),
               const Text('Tell us a bit about yourself.'),
               const SizedBox(height: 24),
@@ -128,19 +132,16 @@ class _SignupProfilePageState extends ConsumerState<SignupProfilePage> {
                 onChanged: (v) => setState(() => _role = v),
               ),
               const SizedBox(height: 16),
-              TextField(
+              JobTitleField(
                 controller: _jobTitle,
-                decoration: const InputDecoration(
-                  labelText: 'Job title',
-                  hintText: 'e.g. Software Engineer',
-                  border: OutlineInputBorder(),
-                ),
+                helperText: 'Search: taxi, engineer, plumber...',
+                overrideToken: flow.signupToken,
               ),
               if (_error != null) ...[
                 const SizedBox(height: 12),
                 Text(_error!,
                     style: TextStyle(
-                        color: Theme.of(context).colorScheme.error)),
+                        color: theme.colorScheme.error)),
               ],
               const SizedBox(height: 24),
               FilledButton(

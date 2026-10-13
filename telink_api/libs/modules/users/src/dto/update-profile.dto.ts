@@ -15,7 +15,8 @@ import {
 
 // Preset format: "preset:<category>:<id>" or "initials:auto".
 // The client maps this string to a bundled asset. No uploads.
-const PRESET_REGEX = /^(preset:[a-z0-9_-]{1,40}:[a-z0-9_-]{1,40}|initials:auto)$/;
+const PRESET_REGEX =
+  /^(preset:[a-z0-9_-]{1,40}:[a-z0-9_-]{1,40}|initials:auto)$/;
 
 export class UpdateProfileDto {
   @IsOptional()
@@ -27,6 +28,11 @@ export class UpdateProfileDto {
   @IsString()
   @Length(1, 80)
   lastName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  jobTitle?: string;
 
   @IsOptional()
   @IsString()

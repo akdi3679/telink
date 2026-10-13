@@ -1,14 +1,14 @@
 /// Edit profile — full-page editor for the base profile fields.
 ///
-/// Job title is now a searchable picker (ESCO catalog). Everything else is
-/// still free text. Backend endpoints unchanged: PATCH /users/me.
+/// Job title uses an inline suggestion dropdown (JobTitleField). Everything
+/// else is free text. Backend endpoint unchanged: PATCH /users/me.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/profile_providers.dart';
-import 'job_title_picker_page.dart';
+import '../widgets/job_title_field.dart';
 
 class ProfileEditPage extends ConsumerStatefulWidget {
   const ProfileEditPage({super.key});
@@ -65,17 +65,6 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   List<String> _splitCsv(String s) =>
       s.split(',').map((x) => x.trim()).where((x) => x.isNotEmpty).toList();
 
-  Future<void> _pickJobTitle() async {
-    final result = await Navigator.of(context).push<String>(
-      MaterialPageRoute(
-        builder: (_) => JobTitlePickerPage(initial: _jobTitle.text),
-      ),
-    );
-    if (result != null && mounted) {
-      setState(() => _jobTitle.text = result);
-    }
-  }
-
   Future<void> _save() async {
     setState(() {
       _loading = true;
@@ -115,25 +104,9 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            // Job title — searchable picker
-            InkWell(
-              onTap: _pickJobTitle,
-              child: InputDecorator(
-                decoration: const InputDecoration(
-                  labelText: 'Job title',
-                  helperText: 'Tap to search the job catalog',
-                  border: OutlineInputBorder(),
-                  suffixIcon: Icon(Icons.search),
-                ),
-                child: Text(
-                  _jobTitle.text.isEmpty ? 'Not set' : _jobTitle.text,
-                  style: TextStyle(
-                    color: _jobTitle.text.isEmpty
-                        ? Theme.of(context).hintColor
-                        : null,
-                  ),
-                ),
-              ),
+            JobTitleField(
+              controller: _jobTitle,
+              helperText: 'Search: taxi, engineer, plumber...',
             ),
             const SizedBox(height: 16),
             TextField(
