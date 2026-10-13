@@ -1,13 +1,10 @@
-/// The avatar + identity row shown at the top of the General tab.
-///
-/// Uses UserAvatar (DiceBear + job badge + gradient ring) which reads the
-/// user's id, name, and job title from ProfileFull.
+/// The header of the profile page: seal avatar + name + headline + job.
 library;
 
 import 'package:flutter/material.dart';
 
 import '../../data/models/profile_full.dart';
-import 'user_avatar.dart';
+import 'user_seal.dart';
 
 class ProfileHeader extends StatelessWidget {
   final ProfileFull data;
@@ -30,11 +27,10 @@ class ProfileHeader extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          UserAvatar(
+          UserSeal(
             userId: u.id,
             firstName: p?.firstName ?? '',
             lastName: p?.lastName ?? '',
-            jobTitle: p?.jobTitle,
             size: 88,
           ),
           const SizedBox(width: 16),
