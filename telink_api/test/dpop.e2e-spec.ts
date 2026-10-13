@@ -195,18 +195,24 @@ describe('DPoP (e2e)', () => {
   });
 
   it('invalid DPoP signature -> 401 even with enforcement off', async () => {
+    // Sign with a DIFFERENT key but keep the legitimate JWK in the header.
+    // The signature will not verify against the header's JWK, so jose rejects.
+    //
+    // Why not flip a character? ECDSA P-256 signatures are 64 bytes -> 86
+    // base64url chars. The last char encodes only 2 real bits + 4 padding
+    // bits, so swapping it often produces an identical decoded signature.
+    const attackerKp = await generateKeyPair('ES256', { extractable: true });
     const proof = await buildProof({
-      privateKey,
+      privateKey: attackerKp.privateKey,
       publicJwk,
       method: 'GET',
       htu: '/auth/me',
       accessToken,
     });
-    const tampered = proof.slice(0, -1) + (proof.slice(-1) === 'A' ? 'B' : 'A');
     await request(app.getHttpServer())
       .get('/auth/me')
       .set('Authorization', `Bearer ${accessToken}`)
-      .set('DPoP', tampered)
+      .set('DPoP', proof)
       .expect(401);
   });
 
