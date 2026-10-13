@@ -67,6 +67,10 @@ model Profile {
   timeOfWeek  Int?      @map("time_of_week")       // 0-168 hours/week
   dateOfBirth DateTime? @map("date_of_birth") @db.Date
   address     String?
+
+  // P3 additions (this slice)
+  sexe               String?  // male | female | other | prefer_not_to_say
+  medicalVisibility  Json     @default("{}") @map("medical_visibility")
   lat         Decimal?  @db.Decimal(9, 6)
   lng         Decimal?  @db.Decimal(9, 6)
 

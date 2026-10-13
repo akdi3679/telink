@@ -85,18 +85,25 @@ export class UsersService {
     if (showEmail) maskedUser.email = baseUser.email;
 
     const maskedProfile = user.profile
-      ? {
-          ...user.profile,
-          ...(showLocation
-            ? {}
-            : {
-                city: null,
-                country: null,
-                address: null,
-                lat: null,
-                lng: null,
-              }),
-        }
+      ? (() => {
+          const {
+            sexe: _sexe,
+            medicalVisibility: _mv,
+            ...rest
+          } = user.profile as Record<string, unknown>;
+          return {
+            ...rest,
+            ...(showLocation
+              ? {}
+              : {
+                  city: null,
+                  country: null,
+                  address: null,
+                  lat: null,
+                  lng: null,
+                }),
+          };
+        })()
       : null;
 
     return { user: maskedUser, profile: maskedProfile };

@@ -1,5 +1,6 @@
 import {
   IsArray,
+  IsIn,
   IsOptional,
   IsString,
   Length,
@@ -33,6 +34,11 @@ export class UpdateProfileDto {
   @IsString()
   @MaxLength(120)
   jobTitle?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsIn(['male', 'female', 'other', 'prefer_not_to_say'])
+  sexe?: string;
 
   @IsOptional()
   @IsString()
