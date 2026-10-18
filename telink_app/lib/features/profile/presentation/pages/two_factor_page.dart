@@ -1,4 +1,11 @@
+/// Two-factor authentication overview. Lists the three methods we support
+/// and lets the user navigate to each one.
+library;
+
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/routing/routes.dart';
 
 class TwoFactorPage extends StatelessWidget {
   const TwoFactorPage({super.key});
@@ -9,98 +16,53 @@ class TwoFactorPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Two-factor authentication')),
       body: ListView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(16),
         children: [
-          Icon(Icons.security, size: 64, color: theme.colorScheme.primary),
-          const SizedBox(height: 16),
           Text(
-            'Two-factor authentication',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleLarge,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'We support two ways to secure your account:',
+            'Add one or more methods to protect your account. Any of them '
+            'can confirm high-risk actions.',
             style: theme.textTheme.bodyMedium,
           ),
-          const SizedBox(height: 24),
-          const _OptionCard(
-            icon: Icons.vpn_key_outlined,
-            title: 'Passkeys',
-            subtitle: 'Fingerprint, Face ID, or security key',
-            status: 'Available',
-            statusColor: Colors.green,
-          ),
-          const SizedBox(height: 12),
-          const _OptionCard(
-            icon: Icons.help_outline,
-            title: 'Security questions',
-            subtitle: 'For step-up verification on high-risk actions',
-            status: 'Available',
-            statusColor: Colors.green,
-          ),
-          const SizedBox(height: 12),
-          const _OptionCard(
-            icon: Icons.qr_code_scanner,
-            title: 'Authenticator app (TOTP)',
-            subtitle: 'Requires an external app like Google Authenticator',
-            status: 'Not planned',
-            statusColor: Colors.orange,
-          ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
           Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                'We do not currently offer TOTP because it requires an external '
-                'authenticator app. Passkeys and security questions provide '
-                'equivalent or stronger protection without any external app.',
-                style: theme.textTheme.bodySmall,
+            child: ListTile(
+              leading: const Icon(Icons.vpn_key_outlined),
+              title: const Text('Passkeys'),
+              subtitle: const Text(
+                'Sign in with your fingerprint, face, or device PIN. '
+                'Strongest method.',
               ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push(Routes.profilePasskeys),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.help_outline),
+              title: const Text('Security questions'),
+              subtitle: const Text(
+                'Answer 2 of 3 to confirm high-risk actions.',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push(Routes.profileSecurityQuestions),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.dialpad),
+              title: const Text('TOTP authenticator'),
+              subtitle: const Text(
+                '6-digit codes from an authenticator app.',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('TOTP is coming soon.')),
+                );
+              },
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _OptionCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final String status;
-  final Color statusColor;
-  const _OptionCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.status,
-    required this.statusColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: ListTile(
-        leading: Icon(icon),
-        title: Text(title),
-        subtitle: Text(subtitle),
-        trailing: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: statusColor.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Text(
-            status,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: statusColor,
-            ),
-          ),
-        ),
       ),
     );
   }

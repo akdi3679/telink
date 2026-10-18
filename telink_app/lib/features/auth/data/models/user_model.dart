@@ -23,56 +23,108 @@ class User {
 }
 
 class Profile {
-  final String firstName;
-  final String lastName;
-  final String role;
-  final String jobTitle;
-  final String? headline;
-  final String? bio;
-  final String? workTitle;
-  final String? workCompany;
-  final String? city;
-  final String? country;
-  final String? photoUrl;
-  final String? bannerUrl;
-  final List<String> languages;
-  final List<String> categories;
+    final String firstName;
+    final String lastName;
+    final String role;
+    final String jobTitle;
+    final String? headline;
+    final String? bio;
+    final String? workTitle;
+    final String? workCompany;
+    final String? city;
+    final String? country;
+    final String? photoUrl;
+    final String? bannerUrl;
+    final List<String> languages;
+    final List<String> categories;
 
-  const Profile({
-    required this.firstName,
-    required this.lastName,
-    required this.role,
-    required this.jobTitle,
-    this.headline,
-    this.bio,
-    this.workTitle,
-    this.workCompany,
-    this.city,
-    this.country,
-    this.photoUrl,
-    this.bannerUrl,
-    this.languages = const [],
-    this.categories = const [],
-  });
+    // P3 additions
+    final int? timeOfWeek;
+    final DateTime? dateOfBirth;
+    final String? address;
+    final double? lat;
+    final double? lng;
+    final String? sexe; // male | female | other | prefer_not_to_say
+    final String? photoPreset;
+    final String? bannerPreset;
 
-  factory Profile.fromJson(Map<String, dynamic> j) => Profile(
-        firstName: j['firstName'] as String? ?? '',
-        lastName: j['lastName'] as String? ?? '',
-        role: j['role'] as String? ?? '',
-        jobTitle: j['jobTitle'] as String? ?? '',
-        headline: j['headline'] as String?,
-        bio: j['bio'] as String?,
-        workTitle: j['workTitle'] as String?,
-        workCompany: j['workCompany'] as String?,
-        city: j['city'] as String?,
-        country: j['country'] as String?,
-        photoUrl: j['photoUrl'] as String?,
-        bannerUrl: j['bannerUrl'] as String?,
-        languages: (j['languages'] as List?)?.cast<String>() ?? const [],
-        categories: (j['categories'] as List?)?.cast<String>() ?? const [],
-      );
-}
+    const Profile({
+      required this.firstName,
+      required this.lastName,
+      required this.role,
+      required this.jobTitle,
+      this.headline,
+      this.bio,
+      this.workTitle,
+      this.workCompany,
+      this.city,
+      this.country,
+      this.photoUrl,
+      this.bannerUrl,
+      this.languages = const [],
+      this.categories = const [],
+      this.timeOfWeek,
+      this.dateOfBirth,
+      this.address,
+      this.lat,
+      this.lng,
+      this.sexe,
+      this.photoPreset,
+      this.bannerPreset,
+    });
 
+    factory Profile.fromJson(Map<String, dynamic> j) => Profile(
+          firstName: j['firstName'] as String? ?? '',
+          lastName: j['lastName'] as String? ?? '',
+          role: j['role'] as String? ?? '',
+          jobTitle: j['jobTitle'] as String? ?? '',
+          headline: j['headline'] as String?,
+          bio: j['bio'] as String?,
+          workTitle: j['workTitle'] as String?,
+          workCompany: j['workCompany'] as String?,
+          city: j['city'] as String?,
+          country: j['country'] as String?,
+          photoUrl: j['photoUrl'] as String?,
+          bannerUrl: j['bannerUrl'] as String?,
+          languages: (j['languages'] as List?)?.cast<String>() ?? const [],
+          categories: (j['categories'] as List?)?.cast<String>() ?? const [],
+          timeOfWeek: (j['timeOfWeek'] as num?)?.toInt(),
+          dateOfBirth: j['dateOfBirth'] == null
+              ? null
+              : DateTime.tryParse(j['dateOfBirth'] as String),
+          address: j['address'] as String?,
+          lat: (j['lat'] as num?)?.toDouble(),
+          lng: (j['lng'] as num?)?.toDouble(),
+          sexe: j['sexe'] as String?,
+          photoPreset: j['photoPreset'] as String?,
+          bannerPreset: j['bannerPreset'] as String?,
+        );
+
+    Map<String, dynamic> toJson() => {
+          'firstName': firstName,
+          'lastName': lastName,
+          'role': role,
+          'jobTitle': jobTitle,
+          'headline': headline,
+          'bio': bio,
+          'workTitle': workTitle,
+          'workCompany': workCompany,
+          'city': city,
+          'country': country,
+          'photoUrl': photoUrl,
+          'bannerUrl': bannerUrl,
+          'languages': languages,
+          'categories': categories,
+          'timeOfWeek': timeOfWeek,
+          'dateOfBirth': dateOfBirth?.toIso8601String(),
+          'address': address,
+          'lat': lat,
+          'lng': lng,
+          'sexe': sexe,
+          'photoPreset': photoPreset,
+          'bannerPreset': bannerPreset,
+        };
+  }
 class AuthResult {
   final User user;
   final Profile? profile;

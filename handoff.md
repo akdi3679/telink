@@ -500,3 +500,17 @@ Read docs/features/auth.md for the full auth architecture.
 Every decision has a reason â€” the docs explain them. If something seems missing, it's probably in a doc.
 
 Go.
+---
+
+## Addendum — Routing & code-splitting (next session)
+
+Current routing: single `go_router` with ~20 eagerly-imported routes. Works at current scale. **Phase 16 optimization** (do not do now):
+
+1. Convert heavy features (Feed, Map, Jobs) to **deferred routes** (`deferred as feed` + `loadLibrary()` on first navigation).
+2. Add `StatefulShellBranch.preload: true` for Profile + Home so first tab tap doesn't show a loader.
+3. Move feature providers to route-level scopes (not app-wide) so unused features don't initialize.
+4. Add `go_router_builder` if route params grow.
+
+Performance baseline to beat later: cold bootstrap ~15–30 s against Supabase pooler; Flutter web debug build slow but release build is fine.
+
+Never refactor routing while a phase is in progress. Wait until Phase 15 or 16.

@@ -12,9 +12,9 @@ class AssociatedNamesListPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return EntityListPage<AssociatedName>(
-      title: 'Associated names',
+      title: 'Also known as',
       emptyText:
-          'No associated names yet.\nTap + to add one — maiden name, nickname, or transliteration.',
+          'No other names yet.\nTap + to add a nickname, maiden name, or transliteration.',
       provider: associatedNamesProvider,
       onEdit: (ctx, r, item) async {
         await Navigator.of(ctx).push(
@@ -36,6 +36,7 @@ class AssociatedNamesListPage extends ConsumerWidget {
                 .read(profileItemsRepositoryProvider)
                 .deleteAssociatedName(a.id);
             ref.invalidate(associatedNamesProvider);
+            ref.invalidate(myProfileFullProvider);
             ref.invalidate(myCompletionProvider);
           },
         ),
@@ -46,6 +47,7 @@ class AssociatedNamesListPage extends ConsumerWidget {
             ),
           );
           ref.invalidate(associatedNamesProvider);
+          ref.invalidate(myProfileFullProvider);
           ref.invalidate(myCompletionProvider);
         },
       ),
@@ -65,7 +67,7 @@ class _AssociatedNameEditor extends ConsumerWidget {
         FormFieldSpec(
           key: 'label',
           label: 'Label',
-          hint: 'e.g. Maiden name, Nickname, Transliteration',
+          hint: 'e.g. Nickname, Maiden name, Transliteration',
           initialText: existing?.label,
           maxLength: 60,
         ),
