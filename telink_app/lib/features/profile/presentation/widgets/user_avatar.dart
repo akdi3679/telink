@@ -33,7 +33,7 @@ class UserAvatar extends ConsumerWidget {
     final initials = _initials(firstName, lastName);
     final baseUrl = ref.read(dioClientProvider).dio.options.baseUrl;
     final url =
-        '${baseUrl.replaceAll(RegExp(r"/+$"), "")}/avatar/notionists-neutral/$userId.svg';
+        '${baseUrl.replaceAll(RegExp(r"/+$"), "")}/avatar/notionists/$userId.svg';
 
     final badgeSize = size * 0.32;
     final icon = iconForJobTitle(jobTitle);
@@ -57,19 +57,22 @@ class UserAvatar extends ConsumerWidget {
             ),
             clipBehavior: Clip.antiAlias,
             child: ClipOval(
-              child: SvgPicture.network(
-                url,
-                width: size,
-                height: size,
-                fit: BoxFit.cover,
-                placeholderBuilder: (_) => _InitialsFallback(
-                  initials: initials,
-                  size: size,
-                ),
-                // ignore: deprecated_member_use
-                errorBuilder: (_, __, ___) => _InitialsFallback(
-                  initials: initials,
-                  size: size,
+              child: Padding(
+                padding: EdgeInsets.all(size * 0.04),
+                child: SvgPicture.network(
+                  url,
+                  width: size,
+                  height: size,
+                  fit: BoxFit.contain,
+                  placeholderBuilder: (_) => _InitialsFallback(
+                    initials: initials,
+                    size: size,
+                  ),
+                  // ignore: deprecated_member_use
+                  errorBuilder: (_, __, ___) => _InitialsFallback(
+                    initials: initials,
+                    size: size,
+                  ),
                 ),
               ),
             ),
