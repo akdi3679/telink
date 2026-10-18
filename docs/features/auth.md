@@ -1839,3 +1839,61 @@ envelope encryption (AWS KMS or HashiCorp Vault) - see Phase 16.
 - **2026-10-05** - Auth rework begins. Adding OIDC provider foundation. No user-facing change yet.
 - **2026-10-04** - Email+password rework complete. Phone + email + password signup. 10/10 unit, 10/10 e2e.
 - **2026-10-03** - Initial auth (phone OTP) replaced with new schema.
+
+## 12. Recent additions (2026-10-11 → 2026-10-18)
+
+These additions support the Profile feature (see `docs/features/profile.md`).
+
+### 12.1 `@AllowSignupScope()` decorator
+
+**What it does:** permits a route to accept JWTs with `scope='signup'` in addition to the normal `scope='access'`.
+
+**Why:** the `/profile/job-titles` catalog search is needed **during signup**, before the user has an access token. The signup token (10-minute TTL, issued by `/auth/signup/verify-email`, `scope='signup'`) is used there.
+
+**Where:** `libs/core/src/security/allow-signup-scope.decorator.ts` + updated `jwt-auth.guard.ts`.
+
+**Guard behavior:**
+
+- `@AllowSignupScope()` absent → signup-scoped tokens rejected with 401 "Wrong token type"
+- `@AllowSignupScope()` present → signup-scoped tokens accepted
+- Signup-scoped tokens bypass the DPoP check (they have no session to bind a key to)
+- Admin/owner checks still apply normally
+
+**Applied to:** `JobTitlesController` (`/profile/job-titles`).
+
+### 12.2 `sexe` and `medicalVisibility` stripping
+
+**Where:** `libs/modules/users/src/users.service.ts` — `getPublic()` method.
+
+When `GET /users/:id` is called by a non-owner, the response's `profile` object strips:
+
+- `sexe` — private, never exposed publicly (see profile §3)
+- `medicalVisibility` — internal, never exposed
+
+This is a **destructure-and-drop** in the projection, applied unconditionally before the `UserPrivacyPrefs` filter:
+
+```typescript
+const { sexe: _sexe, medicalVisibility: _mv, ...rest } = user.profile;
+12.3 jobTitle now accepted by PATCH /users/me
+Where: libs/modules/users/src/dto/update-profile.dto.ts
+
+jobTitle is now part of UpdateProfileDto (@MaxLength(120), optional). Added in P3-S5 when Profile.jobTitle needed to be editable from the mobile edit page.
+
+A duplicate jobTitle entry was also removed in a follow-up fix — the DTO now has exactly one jobTitle field.
+
+12.4 DTO optionality (PATCH semantics)
+Where: all libs/modules/users/src/dto/profile/*.dto.ts files.
+
+Every Update*Dto field is now @IsOptional(). Before this fix, UpdateHobbyDto, UpdateInterestDto, and UpdateAssociatedNameDto had non-optional fields, which broke partial updates (PATCH with only the changed field).
+
+12.5 Signup hardening — planned (Task D, not shipped)
+Signup is good but not yet bank-level. Planned hardening slice (Task D):
+
+Item  Status
+Verify-email brute force protection ✅ Exists (5 attempts in SIGNUP_MAX_ATTEMPTS), verify behavior in e2e
+Account enumeration behavior  ⚠️ signupStart leaks existence via 409 "Phone already registered" / "Email already registered" — should return identical response, deliver code only if email not taken
+Disposable email blocklist  ❌ Not shipped
+Anti-automation proof-of-work ❌ Not shipped
+Stronger password rules ⚠️ Currently 8+ chars, letter + digit. Bank-grade should be 10+ chars + top-1000 common-password blocklist
+IP/phone country consistency check  ❌ Not shipped
+Signup resume behavior (not a bug): if a user starts signup but doesn't complete it, a second signup attempt with the same phone/email works normally. Until POST /auth/signup/complete succeeds, no User row exists — only a PendingSignup (10-minute TTL). Nothing to "resume" from.

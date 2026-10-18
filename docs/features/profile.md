@@ -1,84 +1,105 @@
 # Profile
 
 > The user's professional fiche — everything the app knows about them.
-> Progressive completion inside the Profile tab; never blocks app access.
+> Progressive completion, never blocking. Single-page mobile layout.
 
-**Owner:** telink_api/libs/modules/users
-**Depends on:** Auth (JWT, StepUp for medical), MedicalCryptoService
+**Owner:** `telink_api/libs/modules/users` (backend) + `telink_app/lib/features/profile/` (mobile)
+**Depends on:** Auth (JWT, signup token for job-titles during signup, StepUp for medical)
 **Depended on by:** Feed, Jobs, Map, Messaging, Search (all read public profile fields)
 
 ---
 
 ## 1. Overview
 
-The Profile is the user's fiche. It has two faces:
+The Profile is the user's fiche. Two faces:
 
-- Owner view (GET /profile/me + PATCH /users/me): everything, always.
-- Public view (GET /users/:id): the same data filtered through the user's UserPrivacyPrefs.
+- **Owner view** — everything, always. Reached via `GET /profile/me` and editable via `PATCH /users/me`, `PUT /profile/medical`, and the per-entity CRUDs.
+- **Public view** — filtered through the target user's `UserPrivacyPrefs`. Reached via `GET /users/:id`.
 
-Completion is progressive. There is no gate — a user with no skills, no education, and no photo can use the whole app. The completion widget shows what they could add next.
+Completion is progressive. No gate. A user with no skills and no photo uses the whole app; the completion widget shows what they could add next.
 
-In scope for v1:
+**In scope for v1:**
 
-- Basic profile (name, headline, bio, work, city, country, languages, categories)
+- Basic profile (name, headline, bio, work, city, country, languages, categories, sexe, date of birth, address, time of week)
 - 8 repeating lists: skills, education, experience, hobbies, interests, travels, formations, associated names
-- Medical info (encrypted at rest, gated behind step-up verification)
+- Medical information (AES-256-GCM encrypted at rest, step-up gated, per-field visibility planned)
 - Earnings (hourly rate + currency)
 - 3 preference groups: call/SMS, privacy, notifications
-- Completion percentage and per-section status
+- Completion percentage + per-section status
+- Avatar: DiceBear `notionists` illustration rendered server-side + job-icon badge + blue gradient base (no photo upload)
+- Job title picker: inline dropdown searching 3,043 ESCO occupations
+- Sexe: private field, never returned by `GET /users/:id`
+- Associated names: nicknames / maiden names / transliterations, shown as `#name` next to display name
 
-Not in scope (deferred):
+**Not in scope (deferred):**
 
-- Photo uploads. Profiles use presets (bundled vector avatars + unique initials gradient). No file upload, no moderation problem. photoPreset and bannerPreset are short strings ("preset:animals:cat-01", "initials:auto").
-- Endorsements on skills. endorsedCount exists on the schema but the endorse endpoint ships in a later phase.
+- Photo uploads. Avatars are server-rendered DiceBear illustrations. No file upload, no moderation surface.
+- Endorsements on skills (`endorsedCount` exists; endpoint ships later).
+- Real connection/supporter counts (placeholders shown, real feature later).
+- Per-field medical visibility UI (schema column `Profile.medicalVisibility` exists, editor UI ships in a later slice).
+- Settings editors (Call/SMS, privacy, notifications) — page exists, tap shows "coming soon".
+- Earnings editor — same.
+- TOTP 2FA setup (Passkeys + security questions work; TOTP shows "coming soon").
+- Posts / Analytics / Notes profile tabs — placeholders.
 
 ## 2. Architecture
+Mobile client (telink_app)
+|
+| Profile tab — single page (no top-level tabs)
+| ├─ Header (banner, avatar + job badge, name + #nickname, meta, 3-dot menu)
+| ├─ HorizontalCompletionBar
+| ├─ Nested 4-tab navbar: Posts | Analytics | Personal | Notes
+| │ └─ Personal tab shows all sections: Experience, Education,
+| │ Skills, Formations, Hobbies, Interests, Travels
+| └─ Floating buttons top-right: Settings (full page), Tools (bottom sheet)
+|
+| Personal info — view page (read-only), editor via AppBar edit icon
+| ├─ Contact: email, phone, city, country, address
+| ├─ Personal: sexe, date of birth, associated names
+| ├─ Medical: unlocked via step-up → editable
+| └─ Associated names: inline editor (add/delete saves immediately)
+|
+| List entity editors (8): skills, education, experience, hobbies,
+| interests, travels, formations, associated names
+| — all full-page, one per entity
+|
+v
+NestJS backend (telink_api/libs/modules/users)
+|
++-- UsersController (GET /users/me, PATCH /users/me, GET /users/:id)
++-- ProfileController (GET /profile/me, GET /profile/completion)
++-- ProfileItemsController (8 list entity CRUDs)
++-- ProfileSingleController (medical, earnings, 3 preference groups)
++-- JobTitlesController (GET /profile/job-titles — @AllowSignupScope)
++-- AvatarController (GET /avatar/:style/:seed.svg — public, no auth)
+|
++-- UsersService (base profile CRUD + privacy filtering on :id)
++-- ProfileService (full fiche + completion passthrough)
++-- ProfileItemsService (8 entity groups, one ownership helper)
++-- ProfileSingleService (5 one-per-user rows)
++-- ProfileCompletionService (single query, computed in memory)
++-- JobTitlesService (ESCO substring search)
++-- MedicalCryptoService (AES-256-GCM, MEDICAL_MASTER_KEY)
++-- StepUpGuard (from @telink/modules/auth)
++-- DiceBear v9 (createAvatar + notionists, in-process)
+|
+v
+Postgres (public schema) + Redis (step-up elevation) + ESCO catalog (job_titles table)
 
-Mobile client
-  |
-  | GET  /profile/me                  (full fiche, one round-trip)
-  | GET  /profile/completion          (percent + per-section)
-  | GET  /profile/<entity>            (list)      x 8
-  | POST /profile/<entity>            (create)    x 8
-  | PATCH /profile/<entity>/:id       (update)    x 8
-  | DELETE /profile/<entity>/:id      (delete)    x 8
-  | GET/PUT /profile/medical          (step-up)   x 2
-  | GET/PUT /profile/earnings                     x 2
-  | GET/PUT /profile/preferences/call-sms         x 2
-  | GET/PUT /profile/preferences/privacy          x 2
-  | GET/PUT /profile/preferences/notifications    x 2
-  | GET  /users/:id                   (public, privacy-aware)
-  | PATCH /users/me                   (base profile fields)
-  v
-NestJS UsersModule
-  |
-  +-- ProfileController            (me, completion)
-  +-- ProfileItemsController       (8 list entities)
-  +-- ProfileSingleController      (medical, earnings, 3 preference groups)
-  +-- UsersController              (me, PATCH me, public :id)
-  |
-  +-- ProfileService               (full fiche + completion passthrough)
-  +-- ProfileItemsService          (8 entity groups, one ownership helper)
-  +-- ProfileSingleService         (5 one-per-user rows)
-  +-- ProfileCompletionService     (single query, computed in memory)
-  +-- UsersService                 (base profile CRUD + privacy on :id)
-  |
-  +-- MedicalCryptoService  -> AES-256-GCM (MEDICAL_MASTER_KEY)
-  +-- StepUpGuard           -> from @telink/modules/auth
-  v
-Postgres (public schema)
+**Conventions:**
 
-Conventions:
-
-- One controller method per HTTP verb. No custom routes.
-- All list entities use the same pattern: create/update/delete throws ForbiddenException if the row's userId differs from the JWT's sub.
-- Medical: UpdateMedicalDto fields are plaintext. ProfileSingleService encrypts each into the matching *_enc DB column. GET decrypts back.
-- Absent one-per-user row -> response returns defaults (never null).
+- One controller method per HTTP verb.
+- All list entities use the same pattern: `create/update/delete` throws `ForbiddenException` if the row's `userId` differs from the JWT's `sub`.
+- Medical: `UpdateMedicalDto` fields are plaintext. `ProfileSingleService` encrypts each into the matching `*_enc` DB column. `GET` decrypts back.
+- Absent one-per-user row → response returns **defaults** (never `null`).
+- `GET /users/:id` strips `sexe` and `medicalVisibility` for non-owners (never exposed publicly).
+- `GET /avatar/*` is public (no auth) — it's a rendered illustration derived from a userId, not a data leak (no PII in the seed beyond an opaque uuid).
 
 ## 3. Data model
 
-### Extended Profile
+### Extended `Profile`
 
+```prisma
 model Profile {
   userId        String   @id @map("user_id") @db.Uuid
   firstName     String   @map("first_name")
@@ -97,15 +118,15 @@ model Profile {
   categories    String[] @default([])
 
   // P3 additions
-  timeOfWeek   Int?      @map("time_of_week")       // 0-168 hours/week
-  dateOfBirth  DateTime? @map("date_of_birth") @db.Date
-  address      String?
-  lat          Decimal?  @db.Decimal(9, 6)
-  lng          Decimal?  @db.Decimal(9, 6)
-
-  // photo/banner presets (P3-S3)
-  photoPreset  String?   @map("photo_preset")
-  bannerPreset String?   @map("banner_preset")
+  timeOfWeek        Int?      @map("time_of_week")
+  dateOfBirth       DateTime? @map("date_of_birth") @db.Date
+  address           String?
+  lat               Decimal?  @db.Decimal(9, 6)
+  lng               Decimal?  @db.Decimal(9, 6)
+  photoPreset       String?   @map("photo_preset")
+  bannerPreset      String?   @map("banner_preset")
+  sexe              String?   // male | female | other | prefer_not_to_say
+  medicalVisibility Json      @default("{}") @map("medical_visibility")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -114,193 +135,228 @@ model Profile {
 
   @@map("profiles")
 }
+sexe — private, never exposed via GET /users/:id. Used for future features (feed dedup, map filters), not display.
+medicalVisibility — JSON placeholder. Planned schema: { "blood": "public", "organDonor": "private", "allergies": "connections", ... }. Default {} means permissive (blood=public for emergency, rest=private). UI to control this ships in a later slice. 
 
-### One-per-user (PK = userId)
 
-- UserMedical — every string field stored encrypted (problemEnc, noteEnc, allergiesEnc, treatmentEnc, bloodEnc, weightEnc, heightEnc, emergencyNameEnc, emergencyPhoneEnc, emergencyRelationEnc). organDonor boolean is plaintext.
-- UserEarnings — hourlyRate Decimal(10,2)?, currency Char(3) default "TND".
-- UserCallSmsPrefs — callSound, smsSound, instantMessage boolean default true, customRingtone, customSmsTone.
-- UserPrivacyPrefs — showPhone, showEmail, showLocation, showOnlineStatus, showVisitorCount (all boolean default true); allowMessagesFrom, allowFollowsFrom (string default "everyone", constrained to everyone | connections | nobody).
-- UserNotificationPrefs — pushEnabled, emailEnabled, inAppEnabled, newFollower, newMessage, newComment, jobAlerts, newsDigest (all boolean default true).
+One-per-user (PK = userId)
+UserMedical — every string field stored encrypted (problemEnc, noteEnc, allergiesEnc, treatmentEnc, bloodEnc, weightEnc, heightEnc, emergencyNameEnc, emergencyPhoneEnc, emergencyRelationEnc). organDonor boolean is plaintext.
 
-### Many-per-user (id UUID PK, userId FK cascade, index on userId)
+UserEarnings — hourlyRate Decimal(10,2)?, currency Char(3) default "TND".
 
-| Table | Fields |
-|---|---|
-| user_skills | name, level?, endorsedCount default 0 |
-| user_education | school, degree?, fieldOfStudy?, startDate?, endDate?, description? |
-| user_experience | jobTitle, companyName, location?, country?, startDate?, endDate?, currentlyWorking default false, description? |
-| user_hobbies | name |
-| user_interests | name |
-| user_travels | country, year |
-| user_formations | name, type?, year?, issuer? |
-| user_associated_names | label, value |
+UserCallSmsPrefs — callSound, smsSound, instantMessage boolean default true, customRingtone, customSmsTone.
 
-All models use @map("snake_case") fields and @@map("snake_case_plural") table names. UUIDs default to gen_random_uuid().
+UserPrivacyPrefs — showPhone, showEmail, showLocation, showOnlineStatus, showVisitorCount (all boolean default true); allowMessagesFrom, allowFollowsFrom (string default "everyone", constrained to everyone | connections | nobody).
 
-## 4. API
+UserNotificationPrefs — pushEnabled, emailEnabled, inAppEnabled, newFollower, newMessage, newComment, jobAlerts, newsDigest (all boolean default true).
 
-All routes require Authorization: Bearer <accessToken>.
+Many-per-user (id UUID PK, userId FK cascade, index on userId)
+Table Fields
+user_skills name, level?, endorsedCount default 0
+user_education  school, degree?, fieldOfStudy?, startDate?, endDate?, description?
+user_experience jobTitle, companyName, location?, country?, startDate?, endDate?, currentlyWorking default false, description?
+user_hobbies  name
+user_interests  name
+user_travels  country, year
+user_formations name, type?, year?, issuer?
+user_associated_names label, value
+Job title catalog
+JobTitle — 3,043 ESCO English occupations.
 
-### Profile read
 
-GET /profile/me — full fiche, one call.
-Returns { user, profile, hasMedical, earnings, callSmsPrefs, privacyPrefs, notificationPrefs, skills, education, experiences, hobbies, interests, travels, formations, associatedNames }. hasMedical is a boolean — the actual medical values are never returned here (they come from GET /profile/medical).
 
-GET /profile/completion — completion dashboard.
-Returns { percent: number, sections: [{ key, label, filled, total, missing }] }. 12 sections, each 0..1, average = percent. See section 5 for what counts.
+id          String   @id @default(uuid())
+source      String   default "esco"
+code        String?  (ISCO-08 code)
+preferred   String
+altLabels   String[] @map("alt_labels")
+description String?
+iscoGroup   String?  @map("isco_group")
+searchText  String   @map("search_text")  // lowercase preferred + alt, for LIKE
+createdAt   DateTime @default(now())
 
-### Base profile edit
+@@index([preferred])
+@@map("job_titles")
 
-PATCH /users/me — edit firstName, lastName, headline, bio, workTitle, workCompany, city, country, photoUrl, bannerUrl, photoPreset, bannerPreset, languages, categories, timeOfWeek, dateOfBirth, address, lat, lng. All optional.
+Loaded once from telink_api/data/esco_occupations_en.csv via pnpm ts-node scripts/load-esco.ts.
 
-photoPreset / bannerPreset regex: ^(preset:[a-z0-9_-]{1,40}:[a-z0-9_-]{1,40}|initials:auto)$
+4. API
+All routes require Authorization: Bearer <accessToken> except /avatar/* (public) and /profile/job-titles (accepts signup-scoped JWT via @AllowSignupScope).
 
-### List entities (8 × 4 routes = 32)
+Profile read
+GET /profile/me — full fiche in one round-trip. Returns { user, profile, hasMedical, earnings, callSmsPrefs, privacyPrefs, notificationPrefs, skills, education, experiences, hobbies, interests, travels, formations, associatedNames }. hasMedical is a boolean; actual values are never returned here.
 
-For <entity> in { skills, education, experience, hobbies, interests, travels, formations, associated-names }:
+GET /profile/completion — completion dashboard. Returns { percent, sections: [{ key, label, filled, total, missing }] }. 12 sections, each 0..1.
 
-- GET    /profile/<entity>        -> array
-- POST   /profile/<entity>        -> 201, created row
-- PATCH  /profile/<entity>/:id    -> 200, updated row
-- DELETE /profile/<entity>/:id    -> 204
+Base profile edit
+PATCH /users/me — accepts firstName, lastName, headline, bio, jobTitle, workTitle, workCompany, city, country, photoUrl, bannerUrl, photoPreset, bannerPreset, languages, categories, timeOfWeek, dateOfBirth, address, lat, lng, sexe. All optional (PATCH semantics).
+
+List entities (8 × 4 routes = 32)
+For <entity> in {skills, education, experience, hobbies, interests, travels, formations, associated-names}:
+
+GET /profile/<entity> → array
+
+POST /profile/<entity> → 201
+
+PATCH /profile/<entity>/:id → 200
+
+DELETE /profile/<entity>/:id → 204
 
 404 if row missing. 403 if row belongs to another user.
 
-### One-per-user
+One-per-user
+GET/PUT /profile/medical — @UseGuards(StepUpGuard) @RequireStepUp(). GET returns decrypted plaintext. PUT body plaintext; server encrypts each field.
 
-- GET /profile/medical — StepUpGuard + @RequireStepUp — returns decrypted plaintext.
-- PUT /profile/medical — same guard. Body: plaintext fields (all optional). Server encrypts each before write.
-- GET /profile/earnings, PUT /profile/earnings — hourlyRate (number, 2dp), currency (3-letter, uppercased server-side).
-- GET /profile/preferences/call-sms, PUT — 5 fields.
-- GET /profile/preferences/privacy, PUT — 5 booleans + 2 enum strings.
-- GET /profile/preferences/notifications, PUT — 8 booleans.
+GET/PUT /profile/earnings — hourlyRate (number), currency (uppercased).
 
-### Public view
+GET/PUT /profile/preferences/call-sms — 5 fields.
 
+GET/PUT /profile/preferences/privacy — 5 booleans + 2 enum strings.
+
+GET/PUT /profile/preferences/notifications — 8 booleans.
+
+Public view
 GET /users/:id — privacy-aware.
 
-- Owner or admin (viewer.sub === :id or viewer.role in {admin, super_admin}): full record.
-- Anyone else: filtered through the target's UserPrivacyPrefs.
-  - showPhone=false -> phone field omitted from the response.
-  - showEmail=false -> email field omitted.
-  - showLocation=false -> city, country, address, lat, lng all null.
-  - No prefs row -> permissive defaults, everything visible.
-  - Non-private fields (firstName, lastName, headline, etc.) always visible.
+Owner or admin → full record.
 
-## 5. Completion algorithm
+Others → filtered through UserPrivacyPrefs:
 
-ProfileCompletionService.compute runs ONE user.findUnique with include for every relation, then counts in memory. 12 sections, each equally weighted. Percent = round(sum(sectionRatio) / 12 * 100).
+showPhone=false → phone omitted
 
-| Section key | Filled when |
-|---|---|
-| base | 14 fields: firstName, lastName, role, jobTitle, headline, bio, workTitle, workCompany, city, country, photoUrl, bannerUrl, timeOfWeek, dateOfBirth — proportional |
-| medical | At least 3 of 6 core fields set: blood, weight, height, emergencyName, emergencyPhone, emergencyRelation |
-| earnings | hourlyRate non-null |
-| skills, education, experience, hobbies, interests, travels, formations, associated-names | Row count >= 1 for each |
-| preferences | Any one of the 3 preference rows exists |
+showEmail=false → email omitted
 
-The missing array on each section lists concrete fields/suggestions for the client to render as orange "Add" buttons.
+showLocation=false → city, country, address, lat, lng set to null
 
-## 6. Security
+sexe and medicalVisibility are always stripped (never public)
 
-### Medical encryption
+Absent prefs row → permissive defaults
 
-- Algorithm: AES-256-GCM, IV (12 bytes) random per encryption.
-- Key: MEDICAL_MASTER_KEY (base64 of 32 bytes), read at boot, held in memory.
-- Format: base64( iv || ciphertext || tag ).
-- Separate from SIGNING_KEY_MASTER (OIDC keys) on purpose: compromise of one does not expose the other.
-- Lost master key = medical data unreadable. Back it up offline (Hetzner Storage Box or similar).
+Job titles
+GET /profile/job-titles?q=taxi&limit=20 — search the ESCO catalog.
 
-### Step-up gate
+Guarded by JwtAuthGuard + @AllowSignupScope() — accepts both scope=access (normal session) and scope=signup (during signup before the user has an access token).
 
-- GET /profile/medical and PUT /profile/medical are decorated with @UseGuards(StepUpGuard) @RequireStepUp().
-- When STEPUP_ENFORCED=true in the environment, the caller must have an elevated session (biometric + 2-of-3 security questions, 15-minute TTL).
-- When STEPUP_ENFORCED=false (default in dev), the guard is a no-op. Production enables enforcement. See docs/features/auth.md section 9.11.
+Returns [{ id, code, preferred, altLabels, iscoGroup }].
 
-### Ownership
+Empty result for query < 2 chars or no matches.
 
-Every list mutation (PATCH / DELETE) loads the row, then throws ForbiddenException if row.userId !== user.sub. 404 takes priority when the row does not exist at all.
+Avatar
+GET /avatar/:style/:seed.svg — public, no auth. Renders a DiceBear illustration.
 
-### Privacy on GET /users/:id
+:style — notionists (default) or notionists-neutral (fallback; renders face-only so we don't use it).
 
-- Owner and admin bypass all filters. This is intentional — the user should always see their own full record, and admins need it for support.
-- Non-owner, non-admin goes through UserPrivacyPrefs. Absent row = permissive.
-- Enforcement is on the server. The client's UI may hide fields too, but that is cosmetic; the server is the source of truth.
+:seed — typically the userId.
 
-### Rate limits
+Returns image/svg+xml with Cache-Control: public, max-age=31536000, immutable.
 
-Global @nestjs/throttler: 10/s, 60/min. No per-route overrides on profile endpoints.
+Runs in-process via @dicebear/core v9 + @dicebear/collection v9 (createAvatar shim for v10 Avatar class compatibility).
 
-## 7. Configuration
+5. Completion algorithm
+ProfileCompletionService.compute runs one user.findUnique with include for every relation, then counts in memory. 12 sections, equally weighted. Percent = round(sum(sectionRatio) / 12 × 100).
 
-| Env var | Purpose | Default |
-|---|---|---|
-| MEDICAL_MASTER_KEY | AES-256-GCM master for medical fields | (required) |
-| STEPUP_ENFORCED | Require step-up for high-risk routes | false (dev) / true (prod) |
+Section Filled when
+base  14 fields: firstName, lastName, role, jobTitle, headline, bio, workTitle, workCompany, city, country, photoUrl, bannerUrl, timeOfWeek, dateOfBirth — proportional
+medical At least 3 of 6 core fields set: blood, weight, height, emergencyName, emergencyPhone, emergencyRelation
+earnings  hourlyRate non-null
+skills, education, experience, hobbies, interests, travels, formations, associated-names  Row count ≥ 1 for each
+preferences Any one of the 3 preference rows exists
+missing array on each section lists concrete suggestions for the client.
 
-Generate the master key once: openssl rand -base64 32 (or PowerShell equivalent in the deploy runbook). Never commit it. Production uses SOPS or Vault per the deploy plan.
+6. Security
+Medical encryption
+AES-256-GCM, IV (12 bytes) random per encryption.
 
-## 8. Testing
+Key: MEDICAL_MASTER_KEY (base64 of 32 bytes), read at boot, held in memory.
 
-- pnpm test — unit: profile.service.spec.ts, profile-completion.service.spec.ts, profile-items.service.spec.ts, profile-single.service.spec.ts, plus medical-crypto.service.spec.ts in core.
-- pnpm test:e2e — six profile-related e2e suites:
-  - test/profile.e2e-spec.ts — GET /profile/me shape, GET /profile/completion shape
-  - test/profile-items.e2e-spec.ts — 8 entity groups + cross-user ownership
-  - test/profile-single.e2e-spec.ts — medical, earnings, 3 preference groups
-  - test/users-privacy.e2e-spec.ts — GET /users/:id privacy filtering
-  - test/users.e2e-spec.ts — original users routes still pass
-  - (step-up suite also still passes)
+Format: base64( iv || ciphertext || tag ).
 
-E2E cleanup deletes every new row per test suite. No shared state between suites.
+Separate from SIGNING_KEY_MASTER (OIDC keys) — compromise of one does not expose the other.
 
-## 9. How to modify
+Lost master key = medical data unreadable. Back up offline.
 
-Add a field to a list entity (e.g. add issuer to skills):
+Step-up gate
+GET /profile/medical and PUT /profile/medical require an elevated session (biometric + 2-of-3 security questions, 15-minute TTL).
 
-1. Add column in prisma/schema.prisma (user_skills model).
-2. pnpm prisma migrate dev --name add_skill_issuer.
-3. Add to CreateSkillDto and UpdateSkillDto in dto/profile/skill.dto.ts (Update is always all-optional).
-4. Include it in ProfileItemsService.createSkill / updateSkill (they forward the DTO, so usually no change needed).
-5. Add to test/profile-items.e2e-spec.ts CASES array.
-6. Run tests.
+When STEPUP_ENFORCED=false (default in dev), the guard is a no-op. Production enables enforcement.
 
-Add a new one-per-user entity (e.g. UserBankAccount):
+See docs/features/auth.md §9.11.
 
-1. Schema: new model with userId PK, cascade FK.
-2. Migration.
-3. New file dto/profile/bank-account.dto.ts (Update fields all optional).
-4. Add methods to ProfileSingleService (get + upsert + defaults).
-5. Add routes to ProfileSingleController.
-6. Add to dto/profile/index.ts barrel.
-7. Unit + e2e tests.
-8. Update this doc.
+Ownership
+Every list mutation loads the row, then throws ForbiddenException if row.userId !== user.sub. 404 takes priority when the row does not exist.
 
-Add a field to the completion algorithm:
+Privacy on GET /users/:id
+Owner + admin bypass all filters.
 
-1. Edit ProfileCompletionService.baseSection (or the matching section helper).
-2. If it needs a new relation, add it to the include in compute.
-3. Update profile-completion.service.spec.ts (both "empty" and "full" tests).
-4. Update section 5 of this doc.
+Non-owner → UserPrivacyPrefs filter.
 
-Change the photo preset format:
+sexe and medicalVisibility are always stripped for non-owners.
 
-1. Edit PRESET_REGEX in dto/update-profile.dto.ts.
-2. Ship matching client-side parsing in telink_app (bundled asset lookup).
-3. Update section 4 of this doc.
+Enforcement is server-side. Client UI hiding is cosmetic; server is source of truth.
 
-Enforce privacy somewhere new:
+Job titles endpoint
+Private (requires JWT).
 
-If you add another public read endpoint (GET /feed/user/:id, etc.):
+@AllowSignupScope() permits scope='signup' tokens (short-lived, 10-min, no session, not revocable) so signup can search the catalog before the user has a session.
 
-1. Load the target's UserPrivacyPrefs.
-2. Apply the same three checks: showPhone, showEmail, showLocation.
-3. Owner + admin bypass.
-4. Add e2e coverage.
+Signup tokens bypass DPoP check (they have no session to bind a key to).
 
-## 10. Changelog
+Avatar endpoint
+Public. No PII in response beyond rendered SVG.
 
-- 2026-10-12 — P3-S4: privacy enforcement on GET /users/:id. Owner + admin bypass. Non-owner goes through UserPrivacyPrefs (absent row = permissive). Test suite users-privacy.e2e-spec.ts (7 tests). This doc created.
-- 2026-10-12 — P3-S3: medical (encrypted, step-up gated), earnings, 3 preference groups, photoPreset / bannerPreset schema fields. New ProfileSingleService + ProfileSingleController. 10 unit + 13 e2e tests.
-- 2026-10-12 — P3-S2: 8 list-entity CRUDs (32 routes). ProfileItemsService + ProfileItemsController. Fix: Update DTOs made all-optional. Fix: ProfileCompletionService collapsed from 14 parallel queries to 1 (Supabase pool timeout). Connection pool limit raised from 1 to 10. 10 unit + 33 e2e.
-- 2026-10-12 — P3-S1: schema additions (timeOfWeek, dateOfBirth, address, lat, lng on Profile; 13 new tables). MedicalCryptoService (AES-256-GCM with MEDICAL_MASTER_KEY). GET /profile/me. GET /profile/completion (12 sections). 15 unit + 3 e2e tests.
+Deterministic per seed.
+
+Cached 1 year (immutable).
+
+Rate limits
+Global @nestjs/throttler: 10/s, 60/min per IP. No per-route overrides on profile endpoints.
+
+7. Configuration
+Env var Purpose Default
+MEDICAL_MASTER_KEY  AES-256-GCM master for medical fields (required)
+STEPUP_ENFORCED Require step-up for high-risk routes  false (dev) / true (prod)
+DPOP_ENFORCED Require DPoP proof on non-exempt routes false
+DiceBear and ESCO run in-process. No external service calls at request time.
+
+8. Testing
+pnpm test — 66 unit tests across 8 suites: profile.service.spec.ts, profile-completion.service.spec.ts, profile-items.service.spec.ts, profile-single.service.spec.ts, users.service.spec.ts, medical-crypto.service.spec.ts, crypto.service.spec.ts, auth.service.spec.ts.
+
+pnpm test:e2e — 129 e2e tests across 16 suites. Profile-related suites:
+
+test/profile.e2e-spec.ts — GET /profile/me + GET /profile/completion
+
+test/profile-items.e2e-spec.ts — 8 entity groups + cross-user ownership
+
+test/profile-single.e2e-spec.ts — medical (with step-up enforced + relaxed), earnings, 3 preference groups
+
+test/users-privacy.e2e-spec.ts — GET /users/:id privacy filtering
+
+test/job-titles.e2e-spec.ts — job search + avatar (with Jest ESM mock for DiceBear)
+
+test/users.e2e-spec.ts — original users routes still pass
+
+E2E cleanup deletes every new row per suite. test/setup-env.ts sets MEDICAL_MASTER_KEY (32 zero bytes, base64) and disables DPoP/StepUp enforcement by default.
+
+9. How to modify
+Add a field to a list entity — schema + migration + DTO + e2e CASES array.
+
+Add a new one-per-user entity — schema + migration + DTO + ProfileSingleService methods + controller routes + barrel export + tests + doc update.
+
+Add a field to the completion algorithm — edit ProfileCompletionService.baseSection (or matching helper); add to include if it needs a new relation; update spec (empty + full cases); update §5 of this doc.
+
+Change the photo preset format — edit PRESET_REGEX in dto/update-profile.dto.ts; ship matching client parser.
+
+Enforce privacy somewhere new — load the target's UserPrivacyPrefs, apply the same three checks, owner + admin bypass.
+
+Change avatar style — change dicebearCollection.notionists reference in avatar.controller.ts to another DiceBear style package. Note: notionists-neutral is face-only (no body/hair); notionists is the bust variant.
+
+10. Changelog
+2026-10-18 — Mobile redesign: single-page profile with nested 4-tab navbar (Posts | Analytics | Personal | Notes), floating buttons (Settings + Tools), horizontal completion bar, Facebook-style header with #nickname inline and 3-dot menu (Edit profile only). Avatar: DiceBear notionists (bust with hair/body) on blue gradient, no rings, small job badge. Personal info: view page + editor (single edit entry point via AppBar icon), inline associated names editor, medical card read-only on view page. 2FA page navigates to Passkeys / Security questions / TOTP placeholder. JobTitleField: inline overlay dropdown (no page), tolerant fallback ("Use '<text>'"), duplicate-search suppressed.
+
+2026-10-13 — P3-S5: JobTitle model + 3,043 ESCO occupations loaded; GET /profile/job-titles (with @AllowSignupScope); GET /avatar/:style/:seed.svg self-hosted DiceBear. Profile gained sexe + medicalVisibility. UsersService.getPublic strips both for non-owners. UpdateProfileDto gained jobTitle and sexe (fixed duplicate jobTitle entry).
+
+2026-10-12 — P3-S4: privacy enforcement on GET /users/:id. P3-S3: medical (step-up gated, encrypted), earnings, 3 preference groups, photoPreset + bannerPreset schema fields.
+
+2026-10-12 — P3-S2-fix: Update DTOs all-optional. ProfileCompletionService collapsed from 14 parallel queries to 1 (Supabase pool timeout). Connection pool raised from 1 to 10.
+
+2026-10-11 — P3-S1: schema additions (timeOfWeek, dateOfBirth, address, lat, lng on Profile; 13 new tables). MedicalCryptoService (AES-256-GCM). GET /profile/me. GET /profile/completion (12 sections).
