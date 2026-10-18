@@ -9,7 +9,7 @@ jest.setTimeout(180000);
 const rand = () => String(Math.floor(Math.random() * 1_000_000)).padStart(6, '0');
 const TEST_PHONE = '+21690' + rand();
 const TEST_EMAIL = `test-${rand()}@example.com`;
-const TEST_PASSWORD = 'Password1';
+const TEST_PASSWORD = 'TestP@ssw0rd2025';
 
 describe('Auth (e2e)', () => {
   let app: INestApplication;
@@ -54,10 +54,10 @@ describe('Auth (e2e)', () => {
     if (app) await app.close();
   });
 
-  it('GET /auth/me without a token → 401', () =>
+  it('GET /auth/me without a token Ã¢â€ â€™ 401', () =>
     request(app.getHttpServer()).get('/auth/me').expect(401));
 
-  it('POST /auth/signup/start → 201 with signupId', async () => {
+  it('POST /auth/signup/start Ã¢â€ â€™ 201 with signupId', async () => {
     const res = await request(app.getHttpServer())
       .post('/auth/signup/start')
       .send({ phone: TEST_PHONE, email: TEST_EMAIL })
@@ -66,7 +66,7 @@ describe('Auth (e2e)', () => {
     signupId = res.body.signupId;
   });
 
-  it('POST /auth/signup/verify-email with wrong code → 500-ish', async () => {
+  it('POST /auth/signup/verify-email with wrong code Ã¢â€ â€™ 500-ish', async () => {
     await request(app.getHttpServer())
       .post('/auth/signup/verify-email')
       .send({ signupId, code: '000000' })
@@ -75,7 +75,7 @@ describe('Auth (e2e)', () => {
       });
   });
 
-  it('POST /auth/signup/verify-email with right code → 201 with signupToken', async () => {
+  it('POST /auth/signup/verify-email with right code Ã¢â€ â€™ 201 with signupToken', async () => {
     // Pull the code from the pending row (email is console in dev)
     const pending = await prisma.pendingSignup.findUnique({
       where: { id: signupId },
@@ -103,7 +103,7 @@ describe('Auth (e2e)', () => {
     signupToken = res.body.signupToken;
   });
 
-  it('POST /auth/signup/complete → 201 with tokens + profile', async () => {
+  it('POST /auth/signup/complete Ã¢â€ â€™ 201 with tokens + profile', async () => {
     const res = await request(app.getHttpServer())
       .post('/auth/signup/complete')
       .send({
@@ -122,7 +122,7 @@ describe('Auth (e2e)', () => {
     accessToken = res.body.accessToken;
   });
 
-  it('GET /auth/me with token → 200 with profile', async () => {
+  it('GET /auth/me with token Ã¢â€ â€™ 200 with profile', async () => {
     const res = await request(app.getHttpServer())
       .get('/auth/me')
       .set('Authorization', `Bearer ${accessToken}`)
@@ -131,7 +131,7 @@ describe('Auth (e2e)', () => {
     expect(res.body.profile.role).toBe('student');
   });
 
-  it('POST /auth/login with email → 200 with tokens', async () => {
+  it('POST /auth/login with email Ã¢â€ â€™ 200 with tokens', async () => {
     const res = await request(app.getHttpServer())
       .post('/auth/login')
       .send({ identifier: TEST_EMAIL, password: TEST_PASSWORD })
@@ -139,7 +139,7 @@ describe('Auth (e2e)', () => {
     expect(res.body.accessToken).toBeDefined();
   });
 
-  it('POST /auth/login with phone → 200 with tokens', async () => {
+  it('POST /auth/login with phone Ã¢â€ â€™ 200 with tokens', async () => {
     const res = await request(app.getHttpServer())
       .post('/auth/login')
       .send({ identifier: TEST_PHONE, password: TEST_PASSWORD })
@@ -147,7 +147,7 @@ describe('Auth (e2e)', () => {
     expect(res.body.accessToken).toBeDefined();
   });
 
-  it('POST /auth/login with wrong password → non-2xx', async () => {
+  it('POST /auth/login with wrong password Ã¢â€ â€™ non-2xx', async () => {
     await request(app.getHttpServer())
       .post('/auth/login')
       .send({ identifier: TEST_EMAIL, password: 'WrongPass9' })
@@ -156,12 +156,11 @@ describe('Auth (e2e)', () => {
       });
   });
 
-  it('POST /auth/signup/start with taken phone → non-2xx', async () => {
-    await request(app.getHttpServer())
+  it('POST /auth/signup/start with taken phone returns 201 + signupId (enumeration defense)', async () => {
+    const res = await request(app.getHttpServer())
       .post('/auth/signup/start')
-      .send({ phone: TEST_PHONE, email: `other-${rand()}@example.com` })
-      .expect((r) => {
-        if (r.status === 201) throw new Error('expected failure');
-      });
+      .send({ phone: TEST_PHONE, email: `other-${rand()}@example.com` });
+    expect(res.status).toBe(201);
+    expect(res.body.signupId).toBeDefined();
   });
 });

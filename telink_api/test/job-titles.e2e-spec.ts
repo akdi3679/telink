@@ -61,7 +61,7 @@ describe('Job titles + Avatar (e2e)', () => {
       .post('/auth/signup/complete')
       .send({
         signupToken: verify.body.signupToken,
-        password: 'Password1',
+        password: 'TestP@ssw0rd2025',
         firstName: 'Job',
         lastName: 'Tester',
         role: 'student',

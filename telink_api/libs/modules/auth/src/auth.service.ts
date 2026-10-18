@@ -13,8 +13,10 @@ import {
 import { hash as argonHash, verify as argonVerify } from '@node-rs/argon2';
 import { createHmac, randomInt } from 'crypto';
 import { LockoutService } from './lockout.service';
+import { isDisposableEmail } from './security/disposable-emails';
+import { isCommonPassword } from './security/common-passwords';
+import { randomUUID } from 'crypto';
 import {
-  
   SIGNUP_CODE_TTL_MS,
   SIGNUP_TOKEN_TTL_S,
   SIGNUP_MAX_ATTEMPTS,
@@ -78,13 +80,14 @@ export class AuthService {
     const normalizedPhone = phone.trim();
     const normalizedEmail = email.trim().toLowerCase();
 
-    const [phoneTaken, emailTaken] = await Promise.all([
-      this.prisma.user.findUnique({ where: { phone: normalizedPhone } }),
-      this.prisma.user.findUnique({ where: { email: normalizedEmail } }),
-    ]);
-    if (phoneTaken) throw BizErr.Conflict('Phone already registered');
-    if (emailTaken) throw BizErr.Conflict('Email already registered');
+    // 1. Disposable email blocklist — clear policy error, not enumeration
+    if (isDisposableEmail(normalizedEmail)) {
+      throw BizErr.BadRequest(
+        'Disposable email addresses are not allowed. Use a permanent email.',
+      );
+    }
 
+    // 2. Rate limit per email (prevents spam of the send-code endpoint)
     const recent = await this.prisma.pendingSignup.count({
       where: {
         email: normalizedEmail,
@@ -95,6 +98,22 @@ export class AuthService {
       throw BizErr.TooManyRequests('Too many signup attempts. Try again later.');
     }
 
+    // 3. Check for existing account — DO NOT leak existence via error.
+    //    If either phone or email is already registered, return a fake
+    //    signupId with the same response shape. The attacker cannot
+    //    distinguish this from a genuine new signup.
+    const [phoneTaken, emailTaken] = await Promise.all([
+      this.prisma.user.findUnique({ where: { phone: normalizedPhone } }),
+      this.prisma.user.findUnique({ where: { email: normalizedEmail } }),
+    ]);
+    if (phoneTaken || emailTaken) {
+      this.logger.warn(
+        `signupStart: account exists (${phoneTaken ? 'phone' : 'email'}) — returning fake signupId`,
+      );
+      return { signupId: randomUUID() };
+    }
+
+    // 4. Genuine new signup — create the pending row and send the code
     const code = this.generateCode();
     const codeHash = this.hashCode(normalizedEmail, code);
     const expiresAt = new Date(Date.now() + SIGNUP_CODE_TTL_MS);
@@ -188,6 +207,14 @@ export class AuthService {
       where: { OR: [{ phone: pending.phone }, { email: pending.email }] },
     });
     if (existing) throw BizErr.Conflict('Account already exists');
+
+    // Common-password policy check (belt-and-braces: DTO enforces length +
+    // format, this blocks weak-but-format-valid passwords like "password1234").
+    if (isCommonPassword(input.password)) {
+      throw BizErr.BadRequest(
+        'This password is too common. Choose a stronger one.',
+      );
+    }
 
     const passwordHash = await argonHash(input.password);
 

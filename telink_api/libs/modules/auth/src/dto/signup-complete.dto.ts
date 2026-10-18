@@ -13,10 +13,13 @@ export class SignupCompleteDto {
   signupToken!: string;
 
   @IsString()
-  @MinLength(8)
+  @MinLength(10, {
+    message: 'Password must be at least 10 characters',
+  })
   @MaxLength(128)
-  @Matches(/^(?=.*[A-Za-z])(?=.*\d).{8,}$/, {
-    message: 'Password must be at least 8 characters and contain a letter and a number',
+  @Matches(/^(?=.*[A-Za-z])(?=.*\d).{10,}$/, {
+    message:
+      'Password must be at least 10 characters and contain both a letter and a digit',
   })
   password!: string;
 

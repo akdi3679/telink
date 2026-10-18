@@ -41,7 +41,7 @@ async function signup(
     .post('/auth/signup/complete')
     .send({
       signupToken: verify.body.signupToken,
-      password: 'Password1',
+      password: 'TestP@ssw0rd2025',
       firstName: 'P',
       lastName: 'T',
       role: 'student',

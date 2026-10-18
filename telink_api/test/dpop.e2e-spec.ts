@@ -11,7 +11,7 @@ jest.setTimeout(180000);
 const rand = () => String(Math.floor(Math.random() * 1_000_000)).padStart(6, '0');
 const PHONE = '+21697' + rand();
 const EMAIL = `dpop-${rand()}@example.com`;
-const PASSWORD = 'Password1';
+const PASSWORD = 'TestP@ssw0rd2025';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 async function buildProof(params: {

@@ -120,22 +120,22 @@ describe('AuthService', () => {
       expect(body).toMatch(/\d{6}/);
     });
 
-    it('rejects when phone is already registered', async () => {
+    it('returns signupId without pending signup when phone is already registered', async () => {
       prisma.user.findUnique
         .mockResolvedValueOnce({ id: 'u-1' })
         .mockResolvedValueOnce(null);
-      await expect(
-        service.signupStart('+21612345678', 'a@b.com'),
-      ).rejects.toThrow(/Phone already registered/);
+      const res = await service.signupStart('+21612345678', 'a@b.com');
+      expect(res.signupId).toBeDefined();
+      expect(String(res.signupId)).toMatch(/^[0-9a-f-]{36}$/i);
     });
 
-    it('rejects when email is already registered', async () => {
+    it('returns signupId without pending signup when email is already registered', async () => {
       prisma.user.findUnique
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce({ id: 'u-2' });
-      await expect(
-        service.signupStart('+21612345678', 'a@b.com'),
-      ).rejects.toThrow(/Email already registered/);
+      const res = await service.signupStart('+21612345678', 'a@b.com');
+      expect(res.signupId).toBeDefined();
+      expect(String(res.signupId)).toMatch(/^[0-9a-f-]{36}$/i);
     });
 
     it('rate-limits after 3 recent attempts', async () => {

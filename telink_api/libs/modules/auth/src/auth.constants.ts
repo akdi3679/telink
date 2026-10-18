@@ -44,3 +44,6 @@ export const STEPUP_REQUIRED_ANSWERS = 2;           // must answer this many to 
 export const STEPUP_ANSWER_MIN_LENGTH = 2;
 export const STEPUP_ANSWER_MAX_LENGTH = 200;
 export const STEPUP_MAX_ATTEMPTS_PER_HOUR = 5;
+/** Signup password policy (P3-D-1: bank-level baseline). */
+export const SIGNUP_PASSWORD_MIN_LENGTH = 10;
+export const SIGNUP_PASSWORD_MAX_LENGTH = 128;

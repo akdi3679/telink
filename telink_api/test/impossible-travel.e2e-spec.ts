@@ -10,7 +10,7 @@ jest.setTimeout(180000);
 const rand = () => String(Math.floor(Math.random() * 1_000_000)).padStart(6, '0');
 const PHONE = '+21693' + rand();
 const EMAIL = `travel-${rand()}@example.com`;
-const PASSWORD = 'Password1';
+const PASSWORD = 'TestP@ssw0rd2025';
 
 // IP -> location mapping used in this suite. Stubs GeoService.lookup so the
 // test is deterministic regardless of whether the mmdb file exists.

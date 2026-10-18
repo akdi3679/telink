@@ -10,7 +10,7 @@ jest.setTimeout(180000);
 const rand = () => String(Math.floor(Math.random() * 1_000_000)).padStart(6, '0');
 const PHONE = '+21698' + rand();
 const EMAIL = `recovery-${rand()}@example.com`;
-const PASSWORD = 'Password1';
+const PASSWORD = 'TestP@ssw0rd2025';
 const NEW_PASSWORD = 'NewPass2';
 
 async function signup(app: INestApplication, prisma: PrismaService) {
