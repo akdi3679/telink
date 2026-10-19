@@ -10,10 +10,20 @@ class AuthRemoteDataSource {
   final Dio _dio;
   AuthRemoteDataSource(this._dio);
 
-  Future<String> signupStart(String phone, String email) async {
+  Future<String> signupStart(
+    String phone,
+    String email, {
+    String? challengeId,
+    String? solution,
+  }) async {
     final res = await _dio.post(
       '/auth/signup/start',
-      data: {'phone': phone, 'email': email},
+      data: {
+        'phone': phone,
+        'email': email,
+        if (challengeId != null) 'challengeId': challengeId,
+        if (solution != null) 'solution': solution,
+      },
     );
     return (res.data as Map)['signupId'] as String;
   }

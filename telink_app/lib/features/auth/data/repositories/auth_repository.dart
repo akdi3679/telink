@@ -9,8 +9,18 @@ class AuthRepository {
 
   AuthRepository({required this.remote, required this.storage});
 
-  Future<String> signupStart(String phone, String email) =>
-      remote.signupStart(phone, email);
+  Future<String> signupStart(
+    String phone,
+    String email, {
+    String? challengeId,
+    String? solution,
+  }) =>
+      remote.signupStart(
+        phone,
+        email,
+        challengeId: challengeId,
+        solution: solution,
+      );
 
   Future<String> signupVerifyEmail(String signupId, String code) =>
       remote.signupVerifyEmail(signupId, code);

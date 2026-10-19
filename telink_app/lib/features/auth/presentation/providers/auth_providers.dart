@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../data/signup_pow_service.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/security/dpop_client.dart';
 import '../../../../core/security/webauthn_client.dart';
@@ -138,3 +139,6 @@ class AuthNotifier extends AsyncNotifier<AuthResult?> {
 
 final authProvider =
     AsyncNotifierProvider<AuthNotifier, AuthResult?>(AuthNotifier.new);
+final signupPowServiceProvider = Provider<SignupPowService>((ref) {
+  return SignupPowService(ref.read(dioClientProvider).dio);
+});
