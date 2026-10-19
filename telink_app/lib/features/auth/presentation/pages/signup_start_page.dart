@@ -55,6 +55,7 @@ class _SignupStartPageState extends ConsumerState<SignupStartPage> {
       // PoW — backend will accept when POW_ENFORCED=false (dev), or reject
       // with a clear message in production.
       final pow = ref.read(signupPowServiceProvider);
+      final solveStart = DateTime.now();
       final challenge = await pow.fetchChallenge();
       String? challengeId;
       String? solution;
@@ -64,6 +65,13 @@ class _SignupStartPageState extends ConsumerState<SignupStartPage> {
           challengeId = s.challengeId;
           solution = s.solution;
         }
+      }
+      // Ensure "Securing..." is visible long enough. On localhost the whole
+      // cycle is ~150ms — under the ~300ms perceptual threshold. Pad to 800ms.
+      final elapsed = DateTime.now().difference(solveStart);
+      const minDisplay = Duration(milliseconds: 800);
+      if (elapsed < minDisplay) {
+        await Future<void>.delayed(minDisplay - elapsed);
       }
 
       if (!mounted) return;

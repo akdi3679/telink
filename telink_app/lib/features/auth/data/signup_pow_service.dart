@@ -1,20 +1,16 @@
 /// SignupPowService — proof-of-work solver for signup anti-automation.
 ///
-/// Fetches a challenge from GET /auth/signup/challenge, then finds an
-/// integer `n` such that SHA-256(`${challenge}:${n}`) has N leading zero
-/// bits. Runs the hash loop in an isolate so the UI stays at 60fps.
-///
-/// Best-effort: if any step fails, callers proceed without PoW and let the
-/// backend accept or reject. In production with POW_ENFORCED=true, missing
-/// PoW returns 400 with a clear message.
+/// Solve strategy (cross-platform):
+///   1. Try `compute()` — real isolate on native, main-thread on web
+///   2. Fallback: solve synchronously on the calling thread
+///   3. If both fail, return null — caller proceeds without PoW
 library;
 
 import 'dart:convert';
-import 'dart:isolate';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 class PowChallenge {
   final String challengeId;
@@ -54,25 +50,42 @@ class SignupPowService {
         challenge: data['challenge'] as String,
         difficulty: (data['difficulty'] as num).toInt(),
       );
-    } catch (_) {
+    } catch (e) {
+      if (kDebugMode) debugPrint('PoW fetchChallenge failed: $e');
       return null;
     }
   }
 
-  /// Solve the challenge in an isolate. Returns null on any failure.
+  /// Solve. Try compute() (cross-platform). Fall back to synchronous.
   Future<PowSolution?> solve(PowChallenge c) async {
     try {
-      final solution = await Isolate.run(
-        () => _solveSync(c.challenge, c.difficulty),
+      final solution = await compute(
+        _solveEntry,
+        <String, dynamic>{
+          'challenge': c.challenge,
+          'difficulty': c.difficulty,
+        },
       );
       return PowSolution(challengeId: c.challengeId, solution: solution);
-    } catch (_) {
+    } catch (e) {
+      if (kDebugMode) debugPrint('PoW compute failed, trying sync: $e');
+    }
+
+    try {
+      final solution = _solveSync(c.challenge, c.difficulty);
+      return PowSolution(challengeId: c.challengeId, solution: solution);
+    } catch (e) {
+      if (kDebugMode) debugPrint('PoW sync solve failed: $e');
       return null;
     }
   }
 }
 
-/// Synchronous solve — runs inside the isolate.
+/// Entry point for compute(). Must be top-level.
+String _solveEntry(Map<String, dynamic> args) {
+  return _solveSync(args['challenge'] as String, args['difficulty'] as int);
+}
+
 String _solveSync(String challenge, int difficulty) {
   const maxTries = 50000000;
   for (var n = 0; n < maxTries; n++) {
@@ -88,19 +101,12 @@ String _solveSync(String challenge, int difficulty) {
 bool _hasLeadingZeroBits(List<int> buf, int bits) {
   final fullBytes = bits ~/ 8;
   final remainingBits = bits % 8;
-
   for (var i = 0; i < fullBytes; i++) {
     if (buf[i] != 0) return false;
   }
-
   if (remainingBits > 0) {
     final mask = (0xff << (8 - remainingBits)) & 0xff;
     if ((buf[fullBytes] & mask) != 0) return false;
   }
-
   return true;
 }
-
-// Silences "unused import" for Uint8List — kept for future optimization.
-// ignore: unused_element
-Uint8List _unused() => Uint8List(0);
