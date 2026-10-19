@@ -10,11 +10,13 @@ import { RecoveryController } from './recovery.controller';
 import { RecoveryService } from './recovery.service';
 import { StepUpController } from './stepup.controller';
 import { StepUpService } from './stepup.service';
+import { SignupChallengeService } from './signup-challenge.service';
+import { SignupChallengeController } from './signup-challenge.controller';
 import { StepUpGuard } from './stepup.guard';
 import { LoginHistoryController } from './login-history.controller';
 
 @Module({
-  controllers: [
+  controllers: [SignupChallengeController, 
     AuthController,
     SessionsController,
     PasskeyController,
@@ -23,7 +25,7 @@ import { LoginHistoryController } from './login-history.controller';
     StepUpController,
     LoginHistoryController,
   ],
-  providers: [
+  providers: [SignupChallengeService, 
     AuthService,
     LockoutService,
     PasskeyService,

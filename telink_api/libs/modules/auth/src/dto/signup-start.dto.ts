@@ -1,4 +1,4 @@
-import { IsEmail, IsString, Matches } from 'class-validator';
+import { IsEmail, IsOptional, IsString, IsUUID, Matches } from 'class-validator';
 
 export class SignupStartDto {
   @IsString()
@@ -9,4 +9,16 @@ export class SignupStartDto {
 
   @IsEmail()
   email!: string;
+
+  // Optional when POW_ENFORCED=false (dev / test). Required in production.
+  @IsOptional()
+  @IsUUID()
+  challengeId?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{1,10}$/, {
+    message: 'Solution must be a non-negative integer string',
+  })
+  solution?: string;
 }

@@ -34,8 +34,14 @@ export class AuthController {
 
   @Post('signup/start')
   @HttpCode(201)
-  signupStart(@Body() dto: SignupStartDto) {
-    return this.auth.signupStart(dto.phone, dto.email);
+  signupStart(@Body() dto: SignupStartDto, @Ip() ip: string) {
+    return this.auth.signupStart(
+      dto.phone,
+      dto.email,
+      dto.challengeId,
+      dto.solution,
+      ip ?? null,
+    );
   }
 
   @Post('signup/verify-email')

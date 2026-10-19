@@ -47,3 +47,6 @@ export const STEPUP_MAX_ATTEMPTS_PER_HOUR = 5;
 /** Signup password policy (P3-D-1: bank-level baseline). */
 export const SIGNUP_PASSWORD_MIN_LENGTH = 10;
 export const SIGNUP_PASSWORD_MAX_LENGTH = 128;
+/** Signup proof-of-work (anti-automation). */
+export const SIGNUP_POW_DIFFICULTY = 17;       // leading zero bits (~130k hashes)
+export const SIGNUP_POW_CHALLENGE_TTL_S = 300; // 5 min

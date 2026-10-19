@@ -14,6 +14,8 @@ import { hash as argonHash, verify as argonVerify } from '@node-rs/argon2';
 import { createHmac, randomInt } from 'crypto';
 import { LockoutService } from './lockout.service';
 import { isDisposableEmail } from './security/disposable-emails';
+import { parsePhoneNumber } from 'libphonenumber-js';
+import { SignupChallengeService } from './signup-challenge.service';
 import { isCommonPassword } from './security/common-passwords';
 import { randomUUID } from 'crypto';
 import {
@@ -54,6 +56,7 @@ export class AuthService {
     private readonly tokens: TokenService,
     private readonly events: SecurityEventWriter,
     private readonly lockout: LockoutService,
+    private readonly pow: SignupChallengeService,
     private readonly geo: GeoService,
     @Inject(EMAIL_SENDER) private readonly email: EmailSender,
   ) {}
@@ -76,9 +79,35 @@ export class AuthService {
   }
 
   // ── Signup ──────────────────────────────────────────────────
-  async signupStart(phone: string, email: string) {
+  async signupStart(
+    phone: string,
+    email: string,
+    challengeId?: string,
+    solution?: string,
+    ip?: string | null,
+  ) {
     const normalizedPhone = phone.trim();
     const normalizedEmail = email.trim().toLowerCase();
+
+    // 0. Proof-of-work (skipped only when POW_ENFORCED=false)
+    const powEnforced = process.env.POW_ENFORCED === 'true';
+    if (powEnforced) {
+      if (!challengeId || !solution) {
+        throw BizErr.BadRequest(
+          'Proof-of-work challenge required. Fetch /auth/signup/challenge first.',
+        );
+      }
+      const v = await this.pow.verify(challengeId, solution);
+      if (!v.ok) {
+        await this.events.write({
+          userId: null,
+          action: 'auth.signup.pow_failed',
+          ip: ip ?? null,
+          details: { reason: v.reason },
+        });
+        throw BizErr.BadRequest(`Proof-of-work failed: ${v.reason}`);
+      }
+    }
 
     // 1. Disposable email blocklist — clear policy error, not enumeration
     if (isDisposableEmail(normalizedEmail)) {
@@ -111,6 +140,33 @@ export class AuthService {
         `signupStart: account exists (${phoneTaken ? 'phone' : 'email'}) — returning fake signupId`,
       );
       return { signupId: randomUUID() };
+    }
+
+    // 3b. IP / phone country consistency — audit only, never blocks.
+    try {
+      const geo = this.geo.lookup(ip ?? null);
+      const phoneParsed = parsePhoneNumber(normalizedPhone);
+      const phoneCountry = phoneParsed?.country ?? null;
+      if (geo.countryCode && phoneCountry && geo.countryCode !== phoneCountry) {
+        await this.events.write({
+          userId: null,
+          action: 'auth.signup.country_mismatch',
+          ip: ip ?? null,
+          details: {
+            phoneCountry,
+            ipCountry: geo.countryCode,
+            ipCity: geo.city,
+          },
+        });
+        this.logger.warn(
+          `signup country mismatch: phone=${phoneCountry} ip=${geo.countryCode}`,
+        );
+      }
+    } catch (e) {
+      // Non-fatal — never block signup on a geo lookup failure.
+      this.logger.warn(
+        `signup country check failed: ${(e as Error).message}`,
+      );
     }
 
     // 4. Genuine new signup — create the pending row and send the code

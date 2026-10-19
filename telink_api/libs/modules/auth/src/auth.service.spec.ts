@@ -10,6 +10,7 @@ import {
   GeoService,
 } from '@telink/core';
 import { LockoutService } from './lockout.service';
+import { SignupChallengeService } from './signup-challenge.service';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -98,6 +99,17 @@ describe('AuthService', () => {
         { provide: GeoService, useValue: geo },
         { provide: GeoService, useValue: geo },
         { provide: LockoutService, useValue: lockout },
+        {
+          provide: SignupChallengeService,
+          useValue: {
+            create: jest.fn().mockResolvedValue({
+              challengeId: 'test-challenge-id',
+              challenge: 'a'.repeat(64),
+              difficulty: 17,
+            }),
+            verify: jest.fn().mockResolvedValue({ ok: true }),
+          },
+        },
       ],
     }).compile();
 

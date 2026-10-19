@@ -26,3 +26,6 @@ process.env.STEPUP_ENFORCED = 'false';
 // NEVER used in production — production reads MEDICAL_MASTER_KEY from .env.
 process.env.MEDICAL_MASTER_KEY =
   'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
+// Proof-of-work off in tests by default. signup-hardening.e2e-spec.ts
+// explicitly toggles POW_ENFORCED=true to verify the enforcement path.
+process.env.POW_ENFORCED = 'false';
