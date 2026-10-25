@@ -180,6 +180,30 @@ createdAt   DateTime @default(now())
 
 Loaded once from telink_api/data/esco_occupations_en.csv via pnpm ts-node scripts/load-esco.ts.
 
+
+### User services (P3-M-S5b)
+
+model UserService {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  title       String
+  description String?
+  location    String?
+  timeFrom    String?  @map("time_from")
+  timeTo      String?  @map("time_to")
+  limitations String[] @default([])     // points that are NOT included
+  isFree      Boolean  @default(false) @map("is_free")
+  price       Decimal? @db.Decimal(10, 2)
+  currency    String?  @db.Char(3)
+  serviceType String   @default("other") @map("service_type") // volunteer | paid | other
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_services")
+}
 4. API
 All routes require Authorization: Bearer <accessToken> except /avatar/* (public) and /profile/job-titles (accepts signup-scoped JWT via @AllowSignupScope).
 
@@ -198,7 +222,6 @@ GET /profile/<entity> → array
 
 POST /profile/<entity> → 201
 
-PATCH /profile/<entity>/:id → 200
 
 DELETE /profile/<entity>/:id → 204
 
@@ -251,6 +274,20 @@ GET /avatar/:style/:seed.svg — public, no auth. Renders a DiceBear illustratio
 Returns image/svg+xml with Cache-Control: public, max-age=31536000, immutable.
 
 Runs in-process via @dicebear/core v9 + @dicebear/collection v9 (createAvatar shim for v10 Avatar class compatibility).
+Services (P3-M-S5b)
+For services a user offers (plumbing, guitar lessons, etc.):
+
+GET /profile/services → array of UserService
+
+POST /profile/services → 201 created
+
+PATCH /profile/services/:id → 200 updated
+
+DELETE /profile/services/:id → 204
+
+Body fields (create): title (required), serviceType (required, one of volunteer|paid|other), description?, location?, timeFrom?, timeTo?, limitations?: string[], isFree?: boolean, price?: number, currency?: 3-letter ISO.
+
+GET /profile/me includes services: UserService[]. Services are shown on the profile header as a collapsible card list (Services (N) toggle) and on the Personal tab as a horizontal card row with + Add.
 
 5. Completion algorithm
 ProfileCompletionService.compute runs one user.findUnique with include for every relation, then counts in memory. 12 sections, equally weighted. Percent = round(sum(sectionRatio) / 12 × 100).
@@ -351,6 +388,8 @@ Enforce privacy somewhere new — load the target's UserPrivacyPrefs, apply the 
 Change avatar style — change dicebearCollection.notionists reference in avatar.controller.ts to another DiceBear style package. Note: notionists-neutral is face-only (no body/hair); notionists is the bust variant.
 
 10. Changelog
+2026-10-25 — P3-M-S5b: User services. New UserService model + 4 CRUD routes + services included in GET /profile/me. Mobile editor with title/description/location/timeFrom/timeTo/limitations/isFree/price/currency/serviceType. Profile header shows collapsible Services (N) toggle. Personal tab gains Services section. Also fixed: Earnings.fromJson and UserService.fromJson defensively accept both num and String for price (Prisma Decimal serializes as string over HTTP).
+
 2026-10-18 — Mobile redesign: single-page profile with nested 4-tab navbar (Posts | Analytics | Personal | Notes), floating buttons (Settings + Tools), horizontal completion bar, Facebook-style header with #nickname inline and 3-dot menu (Edit profile only). Avatar: DiceBear notionists (bust with hair/body) on blue gradient, no rings, small job badge. Personal info: view page + editor (single edit entry point via AppBar icon), inline associated names editor, medical card read-only on view page. 2FA page navigates to Passkeys / Security questions / TOTP placeholder. JobTitleField: inline overlay dropdown (no page), tolerant fallback ("Use '<text>'"), duplicate-search suppressed.
 
 2026-10-13 — P3-S5: JobTitle model + 3,043 ESCO occupations loaded; GET /profile/job-titles (with @AllowSignupScope); GET /avatar/:style/:seed.svg self-hosted DiceBear. Profile gained sexe + medicalVisibility. UsersService.getPublic strips both for non-owners. UpdateProfileDto gained jobTitle and sexe (fixed duplicate jobTitle entry).

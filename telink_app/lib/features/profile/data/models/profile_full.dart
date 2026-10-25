@@ -25,6 +25,7 @@ class ProfileFull {
   final List<Travel> travels;
   final List<Formation> formations;
   final List<AssociatedName> associatedNames;
+  final List<UserService> services;
 
   const ProfileFull({
     required this.user,
@@ -42,6 +43,7 @@ class ProfileFull {
     this.travels = const [],
     this.formations = const [],
     this.associatedNames = const [],
+    this.services = const [],
   });
 
   factory ProfileFull.fromJson(Map<String, dynamic> j) {
@@ -79,6 +81,7 @@ class ProfileFull {
       travels: parseList('travels', Travel.fromJson),
       formations: parseList('formations', Formation.fromJson),
       associatedNames: parseList('associatedNames', AssociatedName.fromJson),
+      services: parseList('services', UserService.fromJson),
     );
   }
 }

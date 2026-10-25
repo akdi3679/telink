@@ -158,3 +158,68 @@ DateTime? _date(Object? v) {
   if (v is DateTime) return v;
   return DateTime.tryParse(v.toString());
 }
+
+class UserService {
+  final String id;
+  final String title;
+  final String? description;
+  final String? location;
+  final String? timeFrom;
+  final String? timeTo;
+  final List<String> limitations;
+  final bool isFree;
+  final double? price;
+  final String? currency;
+  final String serviceType;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  const UserService({
+    required this.id,
+    required this.title,
+    this.description,
+    this.location,
+    this.timeFrom,
+    this.timeTo,
+    this.limitations = const [],
+    this.isFree = false,
+    this.price,
+    this.currency,
+    this.serviceType = 'other',
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  factory UserService.fromJson(Map<String, dynamic> j) {
+    double? p;
+    final raw = j['price'];
+    if (raw is num) {
+      p = raw.toDouble();
+    } else if (raw is String) {
+      p = double.tryParse(raw);
+    }
+    return UserService(
+      id: j['id'] as String,
+      title: j['title'] as String,
+      description: j['description'] as String?,
+      location: j['location'] as String?,
+      timeFrom: j['timeFrom'] as String?,
+      timeTo: j['timeTo'] as String?,
+      limitations: ((j['limitations'] as List?) ?? const [])
+          .map((e) => e.toString())
+          .toList(),
+      isFree: (j['isFree'] as bool?) ?? false,
+      price: p,
+      currency: j['currency'] as String?,
+      serviceType: (j['serviceType'] as String?) ?? 'other',
+      createdAt: DateTime.parse(j['createdAt'] as String),
+      updatedAt: DateTime.parse(j['updatedAt'] as String),
+    );
+  }
+
+  String get priceLabel {
+    if (isFree) return 'Free';
+    if (price == null) return '—';
+    return '${price!.toStringAsFixed(2)} ${currency ?? ''}'.trim();
+  }
+}

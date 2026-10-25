@@ -1897,3 +1897,50 @@ Anti-automation proof-of-work ❌ Not shipped
 Stronger password rules ⚠️ Currently 8+ chars, letter + digit. Bank-grade should be 10+ chars + top-1000 common-password blocklist
 IP/phone country consistency check  ❌ Not shipped
 Signup resume behavior (not a bug): if a user starts signup but doesn't complete it, a second signup attempt with the same phone/email works normally. Until POST /auth/signup/complete succeeds, no User row exists — only a PendingSignup (10-minute TTL). Nothing to "resume" from.
+
+
+13. Signup hardening (2026-10-18 → 2026-10-19)
+Signup is now the same tier as login. Closes the gap noted in §12.5.
+
+13.1 Shipped
+Item  Before  After
+Account enumeration 409 leaks existence Identical 201 {signupId} for every request (real or fake UUID)
+Disposable email blocklist  ❌ ✅ 70 domains (libs/modules/auth/src/security/disposable-emails.ts)
+Common password blocklist ❌ ✅ ~100 passwords, case-insensitive (common-passwords.ts)
+Password minimum  8 chars 10 chars, letter + digit
+Anti-automation ❌ ✅ 17-bit PoW challenge on /auth/signup/start
+IP/phone country audit  ❌ ✅ audit event only, never blocks
+13.2 Proof-of-work
+GET /auth/signup/challenge → { challengeId, challenge, difficulty }. Stored in Redis, TTL 5 min, single-use.
+
+/auth/signup/start accepts challengeId + solution when POW_ENFORCED=true.
+
+Verification: SHA-256(${challenge}:${solution}) must have difficulty leading zero bits. Deleted from Redis before verifying to prevent race.
+
+Client (Flutter): SignupPowService.fetchChallenge() → solve() (via compute() with sync fallback — Isolate.run fails silently on web). Best-effort: if fetch or solve fails, client proceeds without PoW and lets the backend accept (dev) or reject (prod).
+
+POW_ENFORCED=false default in .env (dev). Set true in production.
+
+13.3 @AllowSignupScope() decorator
+Where: libs/core/src/security/allow-signup-scope.decorator.ts + jwt-auth.guard.ts.
+
+Why: /profile/job-titles is needed during signup, before the user has a session. The signup token (scope='signup', 10-min TTL, no session) is used instead.
+
+Behavior:
+
+Route marked @AllowSignupScope() → accepts scope=access and scope=signup
+
+Unmarked route → signup tokens rejected (401 "Wrong token type")
+
+Signup tokens bypass DPoP (no session to bind a key)
+
+Applied to: JobTitlesController only.
+
+13.4 Tests added
+test/signup-hardening.e2e-spec.ts (10 tests) — disposable email, enumeration, password rules
+
+test/signup-pow.e2e-spec.ts (6 tests) — challenge shape, enforcement toggle, valid/wrong/reused solution
+
+test/auth.e2e-spec.ts — updated "taken phone → 201 + signupId (enumeration defense)"
+
+Unit auth.service.spec.ts — sets process.env.POW_ENFORCED = 'false' at module load so unit tests skip the challenge requirement

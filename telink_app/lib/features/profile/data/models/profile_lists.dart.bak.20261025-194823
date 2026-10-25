@@ -1,0 +1,160 @@
+/// List entities on the profile: skills, education, experience, hobbies,
+/// interests, travels, formations, associated names.
+///
+/// One class per entity. Parsed from GET /profile/me or one of the
+/// GET /profile/<entity> endpoints. All have an `id` and are owned by the
+/// user, so the client only ever talks about them in the plural.
+library;
+
+class Skill {
+  final String id;
+  final String name;
+  final String? level;
+  final int endorsedCount;
+  const Skill({
+    required this.id,
+    required this.name,
+    this.level,
+    this.endorsedCount = 0,
+  });
+  factory Skill.fromJson(Map<String, dynamic> j) => Skill(
+        id: j['id'] as String,
+        name: j['name'] as String,
+        level: j['level'] as String?,
+        endorsedCount: (j['endorsedCount'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class Education {
+  final String id;
+  final String school;
+  final String? degree;
+  final String? fieldOfStudy;
+  final DateTime? startDate;
+  final DateTime? endDate;
+  final String? description;
+  const Education({
+    required this.id,
+    required this.school,
+    this.degree,
+    this.fieldOfStudy,
+    this.startDate,
+    this.endDate,
+    this.description,
+  });
+  factory Education.fromJson(Map<String, dynamic> j) => Education(
+        id: j['id'] as String,
+        school: j['school'] as String,
+        degree: j['degree'] as String?,
+        fieldOfStudy: j['fieldOfStudy'] as String?,
+        startDate: _date(j['startDate']),
+        endDate: _date(j['endDate']),
+        description: j['description'] as String?,
+      );
+}
+
+class Experience {
+  final String id;
+  final String jobTitle;
+  final String companyName;
+  final String? location;
+  final String? country;
+  final DateTime? startDate;
+  final DateTime? endDate;
+  final bool currentlyWorking;
+  final String? description;
+  const Experience({
+    required this.id,
+    required this.jobTitle,
+    required this.companyName,
+    this.location,
+    this.country,
+    this.startDate,
+    this.endDate,
+    this.currentlyWorking = false,
+    this.description,
+  });
+  factory Experience.fromJson(Map<String, dynamic> j) => Experience(
+        id: j['id'] as String,
+        jobTitle: j['jobTitle'] as String,
+        companyName: j['companyName'] as String,
+        location: j['location'] as String?,
+        country: j['country'] as String?,
+        startDate: _date(j['startDate']),
+        endDate: _date(j['endDate']),
+        currentlyWorking: (j['currentlyWorking'] as bool?) ?? false,
+        description: j['description'] as String?,
+      );
+}
+
+class Hobby {
+  final String id;
+  final String name;
+  const Hobby({required this.id, required this.name});
+  factory Hobby.fromJson(Map<String, dynamic> j) =>
+      Hobby(id: j['id'] as String, name: j['name'] as String);
+}
+
+class Interest {
+  final String id;
+  final String name;
+  const Interest({required this.id, required this.name});
+  factory Interest.fromJson(Map<String, dynamic> j) =>
+      Interest(id: j['id'] as String, name: j['name'] as String);
+}
+
+class Travel {
+  final String id;
+  final String country;
+  final int year;
+  const Travel({required this.id, required this.country, required this.year});
+  factory Travel.fromJson(Map<String, dynamic> j) => Travel(
+        id: j['id'] as String,
+        country: j['country'] as String,
+        year: (j['year'] as num).toInt(),
+      );
+}
+
+class Formation {
+  final String id;
+  final String name;
+  final String? type;
+  final int? year;
+  final String? issuer;
+  const Formation({
+    required this.id,
+    required this.name,
+    this.type,
+    this.year,
+    this.issuer,
+  });
+  factory Formation.fromJson(Map<String, dynamic> j) => Formation(
+        id: j['id'] as String,
+        name: j['name'] as String,
+        type: j['type'] as String?,
+        year: (j['year'] as num?)?.toInt(),
+        issuer: j['issuer'] as String?,
+      );
+}
+
+class AssociatedName {
+  final String id;
+  final String label;
+  final String value;
+  const AssociatedName({
+    required this.id,
+    required this.label,
+    required this.value,
+  });
+  factory AssociatedName.fromJson(Map<String, dynamic> j) => AssociatedName(
+        id: j['id'] as String,
+        label: j['label'] as String,
+        value: j['value'] as String,
+      );
+}
+
+DateTime? _date(Object? v) {
+  if (v == null) return null;
+  if (v is DateTime) return v;
+  return DateTime.tryParse(v.toString());
+}

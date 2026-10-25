@@ -26,11 +26,10 @@ Mobile-first professional network + local utilities. **Tunisia first**, then MA 
 
 ## 3. Test counts (current)
 
-| | Count |
-|---|---|
-| Backend unit | 66 |
-| Backend e2e | 129 |
-| Mobile widget | 1 |
+  Count
+Backend unit  66
+Backend e2e 153
+Mobile widget 1
 
 All green as of the last run.
 
@@ -66,17 +65,20 @@ All green as of the last run.
 
 ## 5. What remains — order of execution
 
-| # | Task | Est. slices | Notes |
-|---|---|---|---|
-| **1** | **Task D — Signup hardening** | 2–3 | Brute-force verify, account enumeration, disposable email blocklist, anti-automation PoW, stronger passwords, IP/phone consistency |
-| **2** | Settings editors | 1 | Call/SMS, privacy, notifications — page exists, currently "coming soon" placeholders |
-| **3** | Earnings editor | 0.5 | Simple form, endpoint exists |
-| **4** | Medical per-field visibility UI | 1 | `Profile.medicalVisibility` JSON column exists; UI to control it ships here |
-| **5** | Task 3 — Mobile DPoP real | 1 | ECDSA P-256 in Android Keystore; Dio interceptor; enable `DPOP_ENFORCED=true` |
-| **6** | Task 4 — Mobile passkeys native | 1–2 | `passkeys` package, Credential Manager |
-| **7** | Task 5 — Hardware attestation | 1 | Play Integrity, server-only; blocked on $25 + real device |
-| **8** | **OIDC migration** | 3–5 | **Last priority per user decision.** Move token issuance from `/auth/login` to `/oidc/token`. |
-| **9** | Phase 4 — Feed | 3 | Posts, comments, reactions, follow |
+# Task  Status  Est.
+✅ P3-D-1 — Signup hardening (enumeration, disposable email, common passwords, 10-char min)  done  —
+✅ P3-D-2a — PoW backend + IP/phone audit  done  —
+✅ P3-D-2b — PoW Flutter client  done  —
+✅ P3-M-S4 — Settings editors (Call/SMS, notifications, privacy) done  —
+✅ P3-M-S5a — Earnings editor (Prisma Decimal → Number fix)  done  —
+✅ P3-M-S5b — User services backend (model, DTO, CRUD, e2e)  done  —
+1 P3-M-S5b-mobile — Services mobile (model, editor, header toggle, Personal section)  in progress 1 slice
+2 Medical per-field visibility UI (Profile.medicalVisibility column exists, no UI)  planned medium
+3 Task 3 — Mobile DPoP real planned medium
+4 Task 4 — Mobile passkeys native planned medium-large
+5 Task 5 — Hardware attestation (server-only) planned small
+6 OIDC migration  planned (last per user) 3–5 sessions
+7 Phase 4 — Feed  planned 3 sessions
 
 ## 6. Future optimization — Routing & code-splitting
 

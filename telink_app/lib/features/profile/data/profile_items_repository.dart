@@ -124,6 +124,20 @@ class ProfileItemsRepository {
       _delete('/profile/associated-names/$id');
 
   // ---------------------------------------------------------------------------
+  // Services
+  // ---------------------------------------------------------------------------
+  Future<List<UserService>> listServices() async =>
+      _list('/profile/services', UserService.fromJson);
+
+  Future<UserService> createService(Map<String, dynamic> body) async =>
+      UserService.fromJson(await _post('/profile/services', body));
+
+  Future<UserService> updateService(String id, Map<String, dynamic> body) async =>
+      UserService.fromJson(await _patch('/profile/services/$id', body));
+
+  Future<void> deleteService(String id) => _delete('/profile/services/$id');
+
+  // ---------------------------------------------------------------------------
   // Single entities
   // ---------------------------------------------------------------------------
   Future<Medical> getMedical() async {

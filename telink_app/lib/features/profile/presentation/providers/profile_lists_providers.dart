@@ -35,3 +35,7 @@ final travelsProvider = FutureProvider<List<Travel>>((ref) async {
 final formationsProvider = FutureProvider<List<Formation>>((ref) async {
   return ref.read(profileItemsRepositoryProvider).listFormations();
 });
+
+final servicesProvider = FutureProvider<List<UserService>>((ref) async {
+  return ref.read(profileItemsRepositoryProvider).listServices();
+});
