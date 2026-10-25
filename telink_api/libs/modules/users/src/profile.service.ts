@@ -36,7 +36,15 @@ export class ProfileService {
       user: this.safeUser(user),
       profile: user.profile,
       hasMedical: user.medical != null,
-      earnings: user.earnings,
+      earnings: user.earnings
+        ? {
+            ...user.earnings,
+            hourlyRate:
+              user.earnings.hourlyRate != null
+                ? Number(user.earnings.hourlyRate)
+                : null,
+          }
+        : null,
       callSmsPrefs: user.callSmsPrefs,
       privacyPrefs: user.privacyPrefs,
       notificationPrefs: user.notificationPrefs,

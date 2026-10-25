@@ -1,4 +1,4 @@
-/// Profile tab Ã¢â‚¬â€ Facebook-style single page with an inline 4-tab navbar:
+/// Profile tab ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Facebook-style single page with an inline 4-tab navbar:
 ///   Posts | Analytics | Personal | Notes
 ///
 /// Top-right: two floating buttons (settings, tools).
@@ -14,6 +14,7 @@ import '../widgets/horizontal_completion_bar.dart';
 import '../widgets/profile_floating_buttons.dart';
 import '../widgets/profile_header.dart';
 import 'lists/education_list_page.dart';
+import 'earnings_page.dart';
 import 'lists/experience_list_page.dart';
 import 'lists/formations_list_page.dart';
 import 'lists/hobbies_list_page.dart';
@@ -137,7 +138,7 @@ class _TabBarDelegate extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(covariant _TabBarDelegate old) => false;
 }
 
-// Ã¢â€â‚¬Ã¢â€â‚¬ Tab contents Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ Tab contents ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
 class _PostsTab extends StatelessWidget {
   const _PostsTab();
   @override
@@ -183,6 +184,26 @@ class _PersonalTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: 32),
       children: [
+        _Section(
+          title: 'Earnings',
+          onAdd: () => _push(context, const EarningsPage()),
+          child: data.earnings == null || data.earnings!.hourlyRate == null
+              ? const _EmptyHint('No hourly rate set.')
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.payments_outlined, size: 18),
+                      const SizedBox(width: 8),
+                      Text(
+                        '${data.earnings!.hourlyRate!.toStringAsFixed(2)} '
+                        '${data.earnings!.currency} / hour',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ],
+                  ),
+                ),
+        ),
         _Section(
           title: 'Experience',
           onAdd: () => _push(context, const ExperienceListPage()),
@@ -266,7 +287,7 @@ class _PersonalTab extends StatelessWidget {
               ? const _EmptyHint('No travels yet.')
               : _Chips(
                   values: data.travels
-                      .map((t) => '${t.country} Ã‚Â· ${t.year}')
+                      .map((t) => '${t.country} Ãƒâ€šÃ‚Â· ${t.year}')
                       .toList(),
                 ),
         ),
@@ -282,7 +303,7 @@ class _PersonalTab extends StatelessWidget {
     final s = a == null ? '' : a.year.toString();
     final e = current ? 'Present' : (b == null ? '' : b.year.toString());
     if (s.isEmpty && e.isEmpty) return '';
-    if (s.isNotEmpty && e.isNotEmpty) return '$s Ã¢â‚¬â€œ $e';
+    if (s.isNotEmpty && e.isNotEmpty) return '$s ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“ $e';
     if (s.isNotEmpty) return 'Since $s';
     return 'Until $e';
   }

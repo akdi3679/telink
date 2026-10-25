@@ -49,10 +49,19 @@ class Earnings {
   final double? hourlyRate;
   final String currency;
   const Earnings({this.hourlyRate, this.currency = 'TND'});
-  factory Earnings.fromJson(Map<String, dynamic> j) => Earnings(
-        hourlyRate: (j['hourlyRate'] as num?)?.toDouble(),
-        currency: (j['currency'] as String?) ?? 'TND',
-      );
+  factory Earnings.fromJson(Map<String, dynamic> j) {
+    final raw = j['hourlyRate'];
+    double? rate;
+    if (raw is num) {
+      rate = raw.toDouble();
+    } else if (raw is String) {
+      rate = double.tryParse(raw);
+    }
+    return Earnings(
+      hourlyRate: rate,
+      currency: (j['currency'] as String?) ?? 'TND',
+    );
+  }
 }
 
 class CallSmsPrefs {
