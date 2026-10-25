@@ -11,3 +11,4 @@ export * from './earnings.dto';
 export * from './call-sms-prefs.dto';
 export * from './privacy-prefs.dto';
 export * from './notification-prefs.dto';
+export * from './service.dto';

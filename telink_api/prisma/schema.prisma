@@ -40,6 +40,7 @@ model User {
   travels           UserTravel[]
   formations        UserFormation[]
   associatedNames   UserAssociatedName[]
+  services          UserService[]
 
   @@map("users")
 }
@@ -461,4 +462,30 @@ model JobTitle {
 
   @@index([preferred])
   @@map("job_titles")
+}
+
+// =============================================================================
+// User services (P3-M-S5b) — services a user offers
+// =============================================================================
+
+model UserService {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  title       String
+  description String?
+  location    String?
+  timeFrom    String?  @map("time_from")
+  timeTo      String?  @map("time_to")
+  limitations String[] @default([])
+  isFree      Boolean  @default(false) @map("is_free")
+  price       Decimal? @db.Decimal(10, 2)
+  currency    String?  @db.Char(3)
+  serviceType String   @default("other") @map("service_type")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_services")
 }

@@ -12,6 +12,10 @@ import {
 import { LockoutService } from './lockout.service';
 import { SignupChallengeService } from './signup-challenge.service';
 
+// Force PoW off for unit tests — they don't set up challenges.
+// e2e tests that exercise PoW live in test/signup-pow.e2e-spec.ts.
+process.env.POW_ENFORCED = 'false';
+
 describe('AuthService', () => {
   let service: AuthService;
   let prisma: any;

@@ -28,6 +28,7 @@ export class ProfileService {
         travels: { orderBy: { year: 'desc' } },
         formations: { orderBy: { year: 'desc' } },
         associatedNames: { orderBy: { createdAt: 'asc' } },
+        services: { orderBy: { createdAt: 'desc' } },
       },
     });
     if (!user) throw new NotFoundException('User not found');
@@ -56,6 +57,10 @@ export class ProfileService {
       travels: user.travels,
       formations: user.formations,
       associatedNames: user.associatedNames,
+      services: (user.services ?? []).map((s: any) => ({
+        ...s,
+        price: s.price != null ? Number(s.price) : null,
+      })),
     };
   }
 

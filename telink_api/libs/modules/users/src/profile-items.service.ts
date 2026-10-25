@@ -21,6 +21,8 @@ import {
   UpdateInterestDto,
   UpdateSkillDto,
   UpdateTravelDto,
+  CreateServiceDto,
+  UpdateServiceDto,
 } from './dto/profile';
 
 @Injectable()
@@ -270,5 +272,65 @@ export class ProfileItemsService {
     const row = await this.prisma.userAssociatedName.findUnique({ where: { id } });
     await this.ownsRow(row, userId, 'Associated name');
     await this.prisma.userAssociatedName.delete({ where: { id } });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Services
+  // ---------------------------------------------------------------------------
+  async listServices(userId: string) {
+    const rows = await this.prisma.userService.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+    });
+    return rows.map(this.serializeService);
+  }
+
+  async createService(userId: string, dto: CreateServiceDto) {
+    const data: Record<string, unknown> = {
+      userId,
+      title: dto.title,
+      serviceType: dto.serviceType,
+    };
+    if (dto.description !== undefined) data.description = dto.description;
+    if (dto.location !== undefined) data.location = dto.location;
+    if (dto.timeFrom !== undefined) data.timeFrom = dto.timeFrom;
+    if (dto.timeTo !== undefined) data.timeTo = dto.timeTo;
+    if (dto.limitations !== undefined) data.limitations = dto.limitations;
+    if (dto.isFree !== undefined) data.isFree = dto.isFree;
+    if (dto.price !== undefined) data.price = dto.price;
+    if (dto.currency !== undefined) data.currency = dto.currency.toUpperCase();
+
+    const row = await this.prisma.userService.create({ data: data as never });
+    return this.serializeService(row);
+  }
+
+  async updateService(userId: string, id: string, dto: UpdateServiceDto) {
+    const row = await this.prisma.userService.findUnique({ where: { id } });
+    await this.ownsRow(row, userId, 'Service');
+    const data: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(dto)) {
+      if (v === undefined) continue;
+      if (k === 'currency') data[k] = String(v).toUpperCase();
+      else data[k] = v;
+    }
+    const updated = await this.prisma.userService.update({
+      where: { id },
+      data: data as never,
+    });
+    return this.serializeService(updated);
+  }
+
+  async deleteService(userId: string, id: string) {
+    const row = await this.prisma.userService.findUnique({ where: { id } });
+    await this.ownsRow(row, userId, 'Service');
+    await this.prisma.userService.delete({ where: { id } });
+  }
+
+  private serializeService(row: any) {
+    if (!row) return row;
+    return {
+      ...row,
+      price: row.price != null ? Number(row.price) : null,
+    };
   }
 }

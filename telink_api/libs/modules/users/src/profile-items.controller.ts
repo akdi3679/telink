@@ -28,6 +28,8 @@ import {
   UpdateInterestDto,
   UpdateSkillDto,
   UpdateTravelDto,
+  CreateServiceDto,
+  UpdateServiceDto,
 } from './dto/profile';
 
 @Controller('profile')
@@ -260,5 +262,33 @@ export class ProfileItemsController {
   @HttpCode(204)
   async deleteAssociatedName(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
     await this.items.deleteAssociatedName(user.sub, id);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Services
+  // ---------------------------------------------------------------------------
+  @Get('services')
+  listServices(@CurrentUser() user: JwtPayload) {
+    return this.items.listServices(user.sub);
+  }
+
+  @Post('services')
+  createService(@CurrentUser() user: JwtPayload, @Body() dto: CreateServiceDto) {
+    return this.items.createService(user.sub, dto);
+  }
+
+  @Patch('services/:id')
+  updateService(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Body() dto: UpdateServiceDto,
+  ) {
+    return this.items.updateService(user.sub, id, dto);
+  }
+
+  @Delete('services/:id')
+  @HttpCode(204)
+  async deleteService(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+    await this.items.deleteService(user.sub, id);
   }
 }
