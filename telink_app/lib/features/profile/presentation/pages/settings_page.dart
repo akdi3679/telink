@@ -6,6 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/routing/routes.dart';
+import 'call_sms_prefs_page.dart';
+import 'notification_prefs_page.dart';
+import 'privacy_prefs_page.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -69,19 +72,19 @@ class SettingsPage extends StatelessWidget {
             icon: Icons.ring_volume_outlined,
             title: 'Call & SMS preferences',
             subtitle: 'Ringtones, tones, instant messaging',
-            onTap: () => _comingSoon(context, 'Call & SMS preferences'),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CallSmsPrefsPage())),
           ),
           card(
             icon: Icons.notifications_outlined,
             title: 'Notification preferences',
             subtitle: 'Push, email, categories',
-            onTap: () => _comingSoon(context, 'Notification preferences'),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationPrefsPage())),
           ),
           card(
             icon: Icons.visibility_outlined,
             title: 'Privacy preferences',
             subtitle: 'Who can see and contact you',
-            onTap: () => _comingSoon(context, 'Privacy preferences'),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrivacyPrefsPage())),
           ),
           const SizedBox(height: 16),
           Text('Security', style: theme.textTheme.titleMedium),
@@ -141,12 +144,6 @@ class SettingsPage extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-
-  void _comingSoon(BuildContext context, String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$feature is coming soon.')),
     );
   }
 }
