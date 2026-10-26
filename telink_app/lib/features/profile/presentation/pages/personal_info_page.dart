@@ -81,7 +81,7 @@ class _Body extends StatelessWidget {
             title: Text('Medical information'),
             subtitle: Text(
               'Blood type, allergies, emergency contact, and more. '
-              'Tap the edit icon above to view or edit.',
+              'You control which fields are public. Tap the edit icon to view or edit.',
             ),
           ),
         ),

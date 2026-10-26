@@ -43,6 +43,14 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
   final _treatment = TextEditingController();
   final _note = TextEditingController();
   bool _organDonor = false;
+  bool _visBlood = true;
+  bool _visWeight = false;
+  bool _visHeight = false;
+  bool _visAllergies = false;
+  bool _visEmergencyName = false;
+  bool _visEmergencyPhone = false;
+  bool _visEmergencyRelation = false;
+  bool _visOrganDonor = false;
 
   bool _saving = false;
   bool _seeded = false;
@@ -99,6 +107,14 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
       _treatment.text = medical.treatment ?? '';
       _note.text = medical.note ?? '';
       _organDonor = medical.organDonor;
+      _visBlood = (medical.visibility['blood'] ?? 'public') == 'public';
+      _visWeight = (medical.visibility['weight'] ?? 'private') == 'public';
+      _visHeight = (medical.visibility['height'] ?? 'private') == 'public';
+      _visAllergies = (medical.visibility['allergies'] ?? 'private') == 'public';
+      _visEmergencyName = (medical.visibility['emergencyName'] ?? 'private') == 'public';
+      _visEmergencyPhone = (medical.visibility['emergencyPhone'] ?? 'private') == 'public';
+      _visEmergencyRelation = (medical.visibility['emergencyRelation'] ?? 'private') == 'public';
+      _visOrganDonor = (medical.visibility['organDonor'] ?? 'private') == 'public';
       setState(() {
         _medicalUnlocked = true;
         _medicalLoading = false;
@@ -146,6 +162,16 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
           'treatment': _treatment.text.trim(),
           'note': _note.text.trim(),
           'organDonor': _organDonor,
+          'visibility': {
+            'blood': _visBlood ? 'public' : 'private',
+            'weight': _visWeight ? 'public' : 'private',
+            'height': _visHeight ? 'public' : 'private',
+            'allergies': _visAllergies ? 'public' : 'private',
+            'emergencyName': _visEmergencyName ? 'public' : 'private',
+            'emergencyPhone': _visEmergencyPhone ? 'public' : 'private',
+            'emergencyRelation': _visEmergencyRelation ? 'public' : 'private',
+            'organDonor': _visOrganDonor ? 'public' : 'private',
+          },
         });
       }
 
@@ -309,40 +335,62 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
                 ),
               )
             else ...[
-              TextField(
-                controller: _blood,
-                decoration: const InputDecoration(
-                  labelText: 'Blood type (e.g. O+)',
-                  border: OutlineInputBorder(),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  'Tap the icon next to a field to choose whether others can see it. '
+                  'Blood type defaults to public; everything else is private.',
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
+              Row(children: [
+                Expanded(child: TextField(
+                  controller: _blood,
+                  decoration: const InputDecoration(
+                    labelText: 'Blood type (e.g. O+)',
+                    border: OutlineInputBorder(),
+                  ),
+                )),
+                const SizedBox(width: 4),
+                _VisibilityToggle(isPublic: _visBlood,
+                    onChanged: (v) => setState(() => _visBlood = v)),
+              ]),
               const SizedBox(height: 12),
               Row(children: [
-                Expanded(
-                  child: TextField(
+                Expanded(child: Row(children: [
+                  Expanded(child: TextField(
                     controller: _weight,
                     decoration: const InputDecoration(
                       labelText: 'Weight (kg)', border: OutlineInputBorder(),
                     ),
-                  ),
-                ),
+                  )),
+                  _VisibilityToggle(isPublic: _visWeight,
+                      onChanged: (v) => setState(() => _visWeight = v)),
+                ])),
                 const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
+                Expanded(child: Row(children: [
+                  Expanded(child: TextField(
                     controller: _height,
                     decoration: const InputDecoration(
                       labelText: 'Height (cm)', border: OutlineInputBorder(),
                     ),
-                  ),
-                ),
+                  )),
+                  _VisibilityToggle(isPublic: _visHeight,
+                      onChanged: (v) => setState(() => _visHeight = v)),
+                ])),
               ]),
               const SizedBox(height: 12),
-              TextField(
-                controller: _allergies,
-                decoration: const InputDecoration(
-                  labelText: 'Allergies', border: OutlineInputBorder(),
-                ),
-              ),
+              Row(children: [
+                Expanded(child: TextField(
+                  controller: _allergies,
+                  decoration: const InputDecoration(
+                    labelText: 'Allergies', border: OutlineInputBorder(),
+                  ),
+                )),
+                const SizedBox(width: 4),
+                _VisibilityToggle(isPublic: _visAllergies,
+                    onChanged: (v) => setState(() => _visAllergies = v)),
+              ]),
               const SizedBox(height: 12),
               TextField(
                 controller: _problem,
@@ -366,35 +414,56 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
                 ),
               ),
               const SizedBox(height: 12),
-              TextField(
-                controller: _emergencyName,
-                decoration: const InputDecoration(
-                  labelText: 'Emergency contact name',
-                  border: OutlineInputBorder(),
-                ),
-              ),
+              Row(children: [
+                Expanded(child: TextField(
+                  controller: _emergencyName,
+                  decoration: const InputDecoration(
+                    labelText: 'Emergency contact name',
+                    border: OutlineInputBorder(),
+                  ),
+                )),
+                const SizedBox(width: 4),
+                _VisibilityToggle(isPublic: _visEmergencyName,
+                    onChanged: (v) => setState(() => _visEmergencyName = v)),
+              ]),
               const SizedBox(height: 12),
-              TextField(
-                controller: _emergencyPhone,
-                decoration: const InputDecoration(
-                  labelText: 'Emergency contact phone',
-                  border: OutlineInputBorder(),
-                ),
-              ),
+              Row(children: [
+                Expanded(child: TextField(
+                  controller: _emergencyPhone,
+                  decoration: const InputDecoration(
+                    labelText: 'Emergency contact phone',
+                    border: OutlineInputBorder(),
+                  ),
+                )),
+                const SizedBox(width: 4),
+                _VisibilityToggle(isPublic: _visEmergencyPhone,
+                    onChanged: (v) => setState(() => _visEmergencyPhone = v)),
+              ]),
               const SizedBox(height: 12),
-              TextField(
-                controller: _emergencyRelation,
-                decoration: const InputDecoration(
-                  labelText: 'Relation (e.g. Brother)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
+              Row(children: [
+                Expanded(child: TextField(
+                  controller: _emergencyRelation,
+                  decoration: const InputDecoration(
+                    labelText: 'Relation (e.g. Brother)',
+                    border: OutlineInputBorder(),
+                  ),
+                )),
+                const SizedBox(width: 4),
+                _VisibilityToggle(isPublic: _visEmergencyRelation,
+                    onChanged: (v) => setState(() => _visEmergencyRelation = v)),
+              ]),
               const SizedBox(height: 12),
-              SwitchListTile(
-                title: const Text('Organ donor'),
-                value: _organDonor,
-                onChanged: (v) => setState(() => _organDonor = v),
-              ),
+              Row(children: [
+                Expanded(
+                  child: SwitchListTile(
+                    title: const Text('Organ donor'),
+                    value: _organDonor,
+                    onChanged: (v) => setState(() => _organDonor = v),
+                  ),
+                ),
+                _VisibilityToggle(isPublic: _visOrganDonor,
+                    onChanged: (v) => setState(() => _visOrganDonor = v)),
+              ]),
             ],
             if (_error != null) ...[
               const SizedBox(height: 12),
@@ -555,6 +624,29 @@ class _AssociatedNamesInlineEditorState
           ),
         ],
       ),
+    );
+  }
+}
+class _VisibilityToggle extends StatelessWidget {
+  final bool isPublic;
+  final ValueChanged<bool> onChanged;
+  const _VisibilityToggle({required this.isPublic, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isPublic
+        ? Theme.of(context).colorScheme.primary
+        : Theme.of(context).colorScheme.onSurfaceVariant;
+    return IconButton(
+      tooltip: isPublic
+          ? 'Public - visible on your profile'
+          : 'Private - only you can see this',
+      icon: Icon(
+        isPublic ? Icons.public : Icons.lock_outline,
+        size: 20,
+        color: color,
+      ),
+      onPressed: () => onChanged(!isPublic),
     );
   }
 }

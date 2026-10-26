@@ -17,6 +17,7 @@ class Medical {
   final String? emergencyContactPhone;
   final String? emergencyContactRelation;
   final bool organDonor;
+  final Map<String, String> visibility;
   const Medical({
     this.problem,
     this.note,
@@ -29,6 +30,7 @@ class Medical {
     this.emergencyContactPhone,
     this.emergencyContactRelation,
     this.organDonor = false,
+    this.visibility = const {},
   });
   factory Medical.fromJson(Map<String, dynamic> j) => Medical(
         problem: j['problem'] as String?,
@@ -42,6 +44,7 @@ class Medical {
         emergencyContactPhone: j['emergencyContactPhone'] as String?,
         emergencyContactRelation: j['emergencyContactRelation'] as String?,
         organDonor: (j['organDonor'] as bool?) ?? false,
+        visibility: (j['visibility'] as Map?)?.cast<String, String>() ?? const {},
       );
 }
 
