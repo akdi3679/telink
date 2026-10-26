@@ -153,9 +153,11 @@ class DioClient {
     } on DioException catch (e) {
       final code = e.response?.statusCode;
       debugPrint('[Auth] refresh failed ($code): ${e.message}');
-      try {
-        await storage.clear();
-      } catch (_) {}
+      if (code == 401 || code == 403) {
+        try {
+          await storage.clear();
+        } catch (_) {}
+      }
       return false;
     } catch (e) {
       debugPrint('[Auth] refresh failed: $e');
