@@ -36,7 +36,7 @@ Completion is progressive. No gate. A user with no skills and no photo uses the 
 - Photo uploads. Avatars are server-rendered DiceBear illustrations. No file upload, no moderation surface.
 - Endorsements on skills (`endorsedCount` exists; endpoint ships later).
 - Real connection/supporter counts (placeholders shown, real feature later).
-- Per-field medical visibility UI (schema column `Profile.medicalVisibility` exists, editor UI ships in a later slice).
+- Per-field medical visibility UI (backend shipped: `Profile.medicalVisibility` is written by `PUT /profile/medical` and enforced in `GET /users/:id`; editor UI ships next slice).
 - Settings editors (Call/SMS, privacy, notifications) — page exists, tap shows "coming soon".
 - Earnings editor — same.
 - TOTP 2FA setup (Passkeys + security questions work; TOTP shows "coming soon").
@@ -92,7 +92,7 @@ Postgres (public schema) + Redis (step-up elevation) + ESCO catalog (job_titles 
 - All list entities use the same pattern: `create/update/delete` throws `ForbiddenException` if the row's `userId` differs from the JWT's `sub`.
 - Medical: `UpdateMedicalDto` fields are plaintext. `ProfileSingleService` encrypts each into the matching `*_enc` DB column. `GET` decrypts back.
 - Absent one-per-user row → response returns **defaults** (never `null`).
-- `GET /users/:id` strips `sexe` and `medicalVisibility` for non-owners (never exposed publicly).
+- `GET /users/:id` strips `sexe` and the raw `medicalVisibility` JSON for non-owners. Public medical **values** are exposed under `profile.medical` (see §6).
 - `GET /avatar/*` is public (no auth) — it's a rendered illustration derived from a userId, not a data leak (no PII in the seed beyond an opaque uuid).
 
 ## 3. Data model
@@ -136,7 +136,7 @@ model Profile {
   @@map("profiles")
 }
 sexe — private, never exposed via GET /users/:id. Used for future features (feed dedup, map filters), not display.
-medicalVisibility — JSON placeholder. Planned schema: { "blood": "public", "organDonor": "private", "allergies": "connections", ... }. Default {} means permissive (blood=public for emergency, rest=private). UI to control this ships in a later slice. 
+medicalVisibility — per-field map (public | private). 8 keys: blood, organDonor, allergies, emergencyName, emergencyPhone, emergencyRelation, weight, height. Defaults applied at read time: blood=public, rest=private. Written via PUT /profile/medical (visibility sub-object). Field itself is never exposed publicly; only the values the owner marks public surface under profile.medical in GET /users/:id. 
 
 
 One-per-user (PK = userId)
@@ -228,7 +228,7 @@ DELETE /profile/<entity>/:id → 204
 404 if row missing. 403 if row belongs to another user.
 
 One-per-user
-GET/PUT /profile/medical — @UseGuards(StepUpGuard) @RequireStepUp(). GET returns decrypted plaintext. PUT body plaintext; server encrypts each field.
+GET/PUT /profile/medical — @UseGuards(StepUpGuard) @RequireStepUp(). GET returns decrypted plaintext plus a visibility object (8 keys, defaults applied: blood=public, rest=private). PUT body plaintext; server encrypts each field. PUT accepts an optional visibility sub-object (public | private per field); the server merges it into Profile.medicalVisibility.
 
 GET/PUT /profile/earnings — hourlyRate (number), currency (uppercased).
 
@@ -251,7 +251,7 @@ showEmail=false → email omitted
 
 showLocation=false → city, country, address, lat, lng set to null
 
-sexe and medicalVisibility are always stripped (never public)
+sexe and medicalVisibility are always stripped (never public). Public medical values (per owner's medicalVisibility) surface under profile.medical.
 
 Absent prefs row → permissive defaults
 
@@ -327,7 +327,7 @@ Owner + admin bypass all filters.
 
 Non-owner → UserPrivacyPrefs filter.
 
-sexe and medicalVisibility are always stripped for non-owners.
+sexe and medicalVisibility are always stripped for non-owners. Public medical values are surfaced under profile.medical based on Profile.medicalVisibility.
 
 Enforcement is server-side. Client UI hiding is cosmetic; server is source of truth.
 
@@ -388,6 +388,9 @@ Enforce privacy somewhere new — load the target's UserPrivacyPrefs, apply the 
 Change avatar style — change dicebearCollection.notionists reference in avatar.controller.ts to another DiceBear style package. Note: notionists-neutral is face-only (no body/hair); notionists is the bust variant.
 
 10. Changelog
+- **2026-10-26** — P3-M-S5c-backend: Medical per-field visibility (public/private). `PUT /profile/medical` accepts optional `visibility` sub-object (8 keys: blood, organDonor, allergies, emergencyName, emergencyPhone, emergencyRelation, weight, height). Values stored in existing `Profile.medicalVisibility` JSON column (defaults: blood=public, rest=private). `GET /profile/medical` returns the visibility object with defaults applied. `GET /users/:id` now surfaces public medical fields under `profile.medical` for non-owners (owner + admin still see full record). `UsersService` gained `MedicalCryptoService` dependency. New e2e suite `medical-visibility.e2e-spec.ts` (6 tests). Unit tests 66/66, e2e medical-visibility 6/6, profile-single 13/13.
+- **2026-10-25** — P3-M-S5b-mobile: Services mobile. `UserService` Dart model + `servicesProvider` + `ServicesListPage` + `ServiceEditorPage` (title, description, location, timeFrom/timeTo, limitations chips, isFree toggle, price + currency when paid, serviceType dropdown). Profile header shows collapsible `Services (N)` toggle under the connections line. Personal tab gains Services section with `+ Add` and horizontal cards. Fixed `Earnings.fromJson`/`UserService.fromJson` to accept both `num` and `String` for price fields.
+
 2026-10-25 — P3-M-S5b: User services. New UserService model + 4 CRUD routes + services included in GET /profile/me. Mobile editor with title/description/location/timeFrom/timeTo/limitations/isFree/price/currency/serviceType. Profile header shows collapsible Services (N) toggle. Personal tab gains Services section. Also fixed: Earnings.fromJson and UserService.fromJson defensively accept both num and String for price (Prisma Decimal serializes as string over HTTP).
 
 2026-10-18 — Mobile redesign: single-page profile with nested 4-tab navbar (Posts | Analytics | Personal | Notes), floating buttons (Settings + Tools), horizontal completion bar, Facebook-style header with #nickname inline and 3-dot menu (Edit profile only). Avatar: DiceBear notionists (bust with hair/body) on blue gradient, no rings, small job badge. Personal info: view page + editor (single edit entry point via AppBar icon), inline associated names editor, medical card read-only on view page. 2FA page navigates to Passkeys / Security questions / TOTP placeholder. JobTitleField: inline overlay dropdown (no page), tolerant fallback ("Use '<text>'"), duplicate-search suppressed.

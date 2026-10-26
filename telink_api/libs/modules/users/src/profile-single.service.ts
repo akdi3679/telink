@@ -25,7 +25,18 @@ export class ProfileSingleService {
   // Medical
   // ---------------------------------------------------------------------------
   async getMedical(userId: string) {
-    const row = await this.prisma.userMedical.findUnique({ where: { userId } });
+    const [row, profile] = await Promise.all([
+      this.prisma.userMedical.findUnique({ where: { userId } }),
+      this.prisma.profile.findUnique({
+        where: { userId },
+        select: { medicalVisibility: true },
+      }),
+    ]);
+
+    const visibility = this.applyVisibilityDefaults(
+      (profile?.medicalVisibility as Record<string, string> | null) ?? {},
+    );
+
     if (!row) {
       return {
         problem: null,
@@ -39,8 +50,10 @@ export class ProfileSingleService {
         emergencyContactPhone: null,
         emergencyContactRelation: null,
         organDonor: false,
+        visibility,
       };
     }
+
     return {
       problem: this.medicalCrypto.decrypt(row.problemEnc),
       note: this.medicalCrypto.decrypt(row.noteEnc),
@@ -55,7 +68,30 @@ export class ProfileSingleService {
         row.emergencyRelationEnc,
       ),
       organDonor: row.organDonor,
+      visibility,
     };
+  }
+
+  private applyVisibilityDefaults(
+    stored: Record<string, string>,
+  ): Record<string, string> {
+    const defaults: Record<string, string> = {
+      blood: 'public',
+      organDonor: 'private',
+      allergies: 'private',
+      emergencyName: 'private',
+      emergencyPhone: 'private',
+      emergencyRelation: 'private',
+      weight: 'private',
+      height: 'private',
+    };
+    const merged = { ...defaults };
+    for (const k of Object.keys(defaults)) {
+      if (stored[k] === 'public' || stored[k] === 'private') {
+        merged[k] = stored[k];
+      }
+    }
+    return merged;
   }
 
   async upsertMedical(userId: string, dto: UpdateMedicalDto) {
@@ -89,6 +125,25 @@ export class ProfileSingleService {
       create: { userId, ...data } as never,
       update: data as never,
     });
+
+    // Merge visibility into Profile.medicalVisibility (only what was provided).
+    if (dto.visibility) {
+      const existing = await this.prisma.profile.findUnique({
+        where: { userId },
+        select: { medicalVisibility: true },
+      });
+      const current =
+        (existing?.medicalVisibility as Record<string, string> | null) ?? {};
+      const merged: Record<string, string> = { ...current };
+      for (const [k, v] of Object.entries(dto.visibility)) {
+        if (v === 'public' || v === 'private') merged[k] = v;
+      }
+      await this.prisma.profile.update({
+        where: { userId },
+        data: { medicalVisibility: merged },
+      });
+    }
+
     return this.getMedical(userId);
   }
 

@@ -1,10 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService, BizErr } from '@telink/core';
+import { PrismaService, BizErr, MedicalCryptoService } from '@telink/core';
 import { UpdateProfileDto } from './dto';
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly medicalCrypto: MedicalCryptoService,
+  ) {}
 
   async getMe(userId: string) {
     const user = await this.prisma.user.findUnique({
@@ -105,6 +108,77 @@ export class UsersService {
           };
         })()
       : null;
+
+    // Public medical fields (only what the owner marked public).
+    let publicMedical: Record<string, unknown> | undefined;
+    try {
+      const vis =
+        (user.profile?.medicalVisibility as Record<string, string> | null) ??
+        {};
+      const bloodIsPublic = (vis['blood'] ?? 'public') === 'public';
+      const allergiesIsPublic = vis['allergies'] === 'public';
+      const weightIsPublic = vis['weight'] === 'public';
+      const heightIsPublic = vis['height'] === 'public';
+      const donorIsPublic = vis['organDonor'] === 'public';
+      const enNameIsPublic = vis['emergencyName'] === 'public';
+      const enPhoneIsPublic = vis['emergencyPhone'] === 'public';
+      const enRelIsPublic = vis['emergencyRelation'] === 'public';
+
+      const anyPublic =
+        bloodIsPublic ||
+        allergiesIsPublic ||
+        weightIsPublic ||
+        heightIsPublic ||
+        donorIsPublic ||
+        enNameIsPublic ||
+        enPhoneIsPublic ||
+        enRelIsPublic;
+
+      if (anyPublic) {
+        const med = await this.prisma.userMedical.findUnique({
+          where: { userId },
+        });
+        if (med) {
+          const m: Record<string, unknown> = {};
+          if (bloodIsPublic) {
+            const v = this.medicalCrypto.decrypt(med.bloodEnc);
+            if (v) m.bloodType = v;
+          }
+          if (allergiesIsPublic) {
+            const v = this.medicalCrypto.decrypt(med.allergiesEnc);
+            if (v) m.allergies = v;
+          }
+          if (weightIsPublic) {
+            const v = this.medicalCrypto.decrypt(med.weightEnc);
+            if (v) m.weight = v;
+          }
+          if (heightIsPublic) {
+            const v = this.medicalCrypto.decrypt(med.heightEnc);
+            if (v) m.height = v;
+          }
+          if (donorIsPublic) m.organDonor = med.organDonor;
+          if (enNameIsPublic) {
+            const v = this.medicalCrypto.decrypt(med.emergencyNameEnc);
+            if (v) m.emergencyContactName = v;
+          }
+          if (enPhoneIsPublic) {
+            const v = this.medicalCrypto.decrypt(med.emergencyPhoneEnc);
+            if (v) m.emergencyContactPhone = v;
+          }
+          if (enRelIsPublic) {
+            const v = this.medicalCrypto.decrypt(med.emergencyRelationEnc);
+            if (v) m.emergencyContactRelation = v;
+          }
+          if (Object.keys(m).length > 0) publicMedical = m;
+        }
+      }
+    } catch {
+      // Never block the public response on a decrypt failure.
+    }
+
+    if (maskedProfile && publicMedical) {
+      (maskedProfile as Record<string, unknown>).medical = publicMedical;
+    }
 
     return { user: maskedUser, profile: maskedProfile };
   }

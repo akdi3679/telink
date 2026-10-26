@@ -1,6 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { UsersService } from './users.service';
-import { PrismaService } from '@telink/core';
+import { PrismaService, MedicalCryptoService } from '@telink/core';
 
 describe('UsersService', () => {
   let service: UsersService;
@@ -11,11 +11,13 @@ describe('UsersService', () => {
       user: { findUnique: jest.fn() },
       profile: { findUnique: jest.fn(), update: jest.fn() },
       userPrivacyPrefs: { findUnique: jest.fn() },
+      userMedical: { findUnique: jest.fn().mockResolvedValue(null) },
     };
     const moduleRef = await Test.createTestingModule({
       providers: [
         UsersService,
         { provide: PrismaService, useValue: prisma },
+        { provide: MedicalCryptoService, useValue: { encrypt: jest.fn((s) => s), decrypt: jest.fn(() => null) } },
       ],
     }).compile();
     service = moduleRef.get(UsersService);

@@ -9,6 +9,10 @@ describe('ProfileSingleService', () => {
 
   beforeEach(async () => {
     prisma = {
+      profile: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        update: jest.fn().mockResolvedValue({}),
+      },
       userMedical: { findUnique: jest.fn(), upsert: jest.fn() },
       userEarnings: { findUnique: jest.fn(), upsert: jest.fn() },
       userCallSmsPrefs: { findUnique: jest.fn(), upsert: jest.fn() },
