@@ -9,7 +9,7 @@ describe('UsersService', () => {
   beforeEach(async () => {
     prisma = {
       user: { findUnique: jest.fn() },
-      profile: { findUnique: jest.fn(), update: jest.fn() },
+      profile: { findUnique: jest.fn(), findFirst: jest.fn(), update: jest.fn() },
       userPrivacyPrefs: { findUnique: jest.fn() },
       userMedical: { findUnique: jest.fn().mockResolvedValue(null) },
     };
@@ -71,6 +71,27 @@ describe('UsersService', () => {
       await service.updateMe('u-1', { dateOfBirth: '1990-05-15' });
       const arg = prisma.profile.update.mock.calls[0][0];
       expect(arg.data.dateOfBirth).toBeInstanceOf(Date);
+    });
+  });
+
+  describe('usernameAvailable', () => {
+    it('returns true for free valid name', async () => {
+      prisma.profile.findFirst.mockResolvedValue(null);
+      expect(await service.usernameAvailable('free_name')).toBe(true);
+    });
+
+    it('returns false for taken name', async () => {
+      prisma.profile.findFirst.mockResolvedValue({ userId: 'other' });
+      expect(await service.usernameAvailable('taken')).toBe(false);
+    });
+
+    it('returns false for reserved name', async () => {
+      expect(await service.usernameAvailable('admin')).toBe(false);
+    });
+
+    it('returns false for invalid format', async () => {
+      expect(await service.usernameAvailable('A')).toBe(false);
+      expect(await service.usernameAvailable('a b')).toBe(false);
     });
   });
 

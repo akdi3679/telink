@@ -32,6 +32,14 @@ export class UpdateProfileDto {
 
   @IsOptional()
   @IsString()
+  @Matches(/^[a-z0-9_]{3,30}$/, {
+    message:
+      'username must be 3-30 characters, lowercase letters, digits, or underscores',
+  })
+  username?: string | null;
+
+  @IsOptional()
+  @IsString()
   @MaxLength(120)
   jobTitle?: string;
 

@@ -27,6 +27,12 @@ export class UsersController {
     return this.users.updateMe(user.sub, dto);
   }
 
+  @Get('username/:name/available')
+  async checkUsernameAvailable(@Param('name') name: string) {
+    const available = await this.users.usernameAvailable(name);
+    return { available };
+  }
+
   @Get(':id')
   getById(
     @Param('id') id: string,

@@ -2,12 +2,27 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService, BizErr, MedicalCryptoService } from '@telink/core';
 import { UpdateProfileDto } from './dto';
 
+const RESERVED_USERNAMES = new Set([
+  'admin', 'support', 'telink', 'api', 'help', 'root', 'system',
+]);
+
 @Injectable()
 export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly medicalCrypto: MedicalCryptoService,
   ) {}
+
+  async usernameAvailable(name: string): Promise<boolean> {
+    const normalized = (name ?? '').trim().toLowerCase();
+    if (!/^[a-z0-9_]{3,30}$/.test(normalized)) return false;
+    if (RESERVED_USERNAMES.has(normalized)) return false;
+    const existing = await this.prisma.profile.findFirst({
+      where: { username: normalized },
+      select: { userId: true },
+    });
+    return !existing;
+  }
 
   async getMe(userId: string) {
     const user = await this.prisma.user.findUnique({
@@ -34,11 +49,25 @@ export class UsersService {
       }
     }
 
-    const profile = await this.prisma.profile.update({
-      where: { userId },
-      data,
-    });
-    return { profile };
+    if ('username' in data && data.username !== null) {
+      const uname = String(data.username);
+      if (RESERVED_USERNAMES.has(uname)) {
+        throw BizErr.Conflict('this username is reserved');
+      }
+    }
+
+    try {
+      const profile = await this.prisma.profile.update({
+        where: { userId },
+        data,
+      });
+      return { profile };
+    } catch (e) {
+      if ((e as { code?: string })?.code === 'P2002') {
+        throw BizErr.Conflict('username already taken');
+      }
+      throw e;
+    }
   }
 
   /**

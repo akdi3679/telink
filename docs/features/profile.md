@@ -104,6 +104,7 @@ model Profile {
   userId        String   @id @map("user_id") @db.Uuid
   firstName     String   @map("first_name")
   lastName      String   @map("last_name")
+  username      String?  @unique  // 3-30 chars, lowercase letters/digits/underscore
   role          String
   jobTitle      String   @map("job_title")
   headline      String?
@@ -213,7 +214,7 @@ GET /profile/me — full fiche in one round-trip. Returns { user, profile, hasMe
 GET /profile/completion — completion dashboard. Returns { percent, sections: [{ key, label, filled, total, missing }] }. 12 sections, each 0..1.
 
 Base profile edit
-PATCH /users/me — accepts firstName, lastName, headline, bio, jobTitle, workTitle, workCompany, city, country, photoUrl, bannerUrl, photoPreset, bannerPreset, languages, categories, timeOfWeek, dateOfBirth, address, lat, lng, sexe. All optional (PATCH semantics).
+PATCH /users/me — accepts firstName, lastName, username, headline, bio, jobTitle, workTitle, workCompany, city, country, photoUrl, bannerUrl, photoPreset, bannerPreset, languages, categories, timeOfWeek, dateOfBirth, address, lat, lng, sexe. All optional (PATCH semantics). username: null unsets; empty string rejected; 409 on collision (case-sensitive: lowercase only); reserved names (admin, support, telink, api, help, root, system) rejected.
 
 List entities (8 × 4 routes = 32)
 For <entity> in {skills, education, experience, hobbies, interests, travels, formations, associated-names}:
@@ -239,6 +240,8 @@ GET/PUT /profile/preferences/privacy — 5 booleans + 2 enum strings.
 GET/PUT /profile/preferences/notifications — 8 booleans.
 
 Public view
+GET /users/username/:name/available — { available: true | false }. Returns false for taken names, invalid format, and reserved words. Auth required. Used by mobile for live availability check.
+
 GET /users/:id — privacy-aware.
 
 Owner or admin → full record.
@@ -388,6 +391,7 @@ Enforce privacy somewhere new — load the target's UserPrivacyPrefs, apply the 
 Change avatar style — change dicebearCollection.notionists reference in avatar.controller.ts to another DiceBear style package. Note: notionists-neutral is face-only (no body/hair); notionists is the bust variant.
 
 10. Changelog
+- **2026-10-28** — P3-M-S5e-backend: Username field. Profile.username String? @unique (3–30 chars, `^[a-z0-9_]+$`, case-sensitive lowercase). `PATCH /users/me` accepts `username` (`null` unsets; empty string → 400; collision → 409 `CONFLICT`; reserved names blocked: admin, support, telink, api, help, root, system). New endpoint `GET /users/username/:name/available` → `{ available: boolean }` for live mobile check. `username` flows through `GET /users/:id`, `GET /profile/me`, `GET /auth/me` automatically once set on Profile. Migration `add_username`. New e2e suite `username.e2e-spec.ts` (14 tests). Unit tests 70/70.
 - **2026-10-26** — P3-M-S5c-mobile: Medical per-field visibility UI. Globe/lock toggle icons next to 8 medical fields on `PersonalInfoEditPage` (blood, allergies, weight, height, emergency name/phone/relation, organ donor). Icons show current state (primary = public, muted = private) with tooltips. `Medical` Dart model gained `visibility: Map<String, String>`. Loaded from `GET /profile/medical` (defaults applied server-side), saved via `PUT /profile/medical` `visibility` sub-object. Hint text at top of medical area explains the model. Problem / treatment / note remain always-private (not in the visibility DTO). Personal info page subtitle updated to reflect owner control. Verified end-to-end on web: toggle → save → reopen → persists; cross-user view shows only public fields; all-private omits `profile.medical` entirely. flutter analyze clean.
 - **2026-10-26** — P3-M-S5c-backend: Medical per-field visibility (public/private). `PUT /profile/medical` accepts optional `visibility` sub-object (8 keys: blood, organDonor, allergies, emergencyName, emergencyPhone, emergencyRelation, weight, height). Values stored in existing `Profile.medicalVisibility` JSON column (defaults: blood=public, rest=private). `GET /profile/medical` returns the visibility object with defaults applied. `GET /users/:id` now surfaces public medical fields under `profile.medical` for non-owners (owner + admin still see full record). `UsersService` gained `MedicalCryptoService` dependency. New e2e suite `medical-visibility.e2e-spec.ts` (6 tests). Unit tests 66/66, e2e medical-visibility 6/6, profile-single 13/13.
 - **2026-10-25** — P3-M-S5b-mobile: Services mobile. `UserService` Dart model + `servicesProvider` + `ServicesListPage` + `ServiceEditorPage` (title, description, location, timeFrom/timeTo, limitations chips, isFree toggle, price + currency when paid, serviceType dropdown). Profile header shows collapsible `Services (N)` toggle under the connections line. Personal tab gains Services section with `+ Add` and horizontal cards. Fixed `Earnings.fromJson`/`UserService.fromJson` to accept both `num` and `String` for price fields.
