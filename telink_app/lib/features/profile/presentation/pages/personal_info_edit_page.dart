@@ -1,7 +1,10 @@
 /// Full editor for personal information + medical + inline associated names.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/profile_lists.dart';
@@ -29,6 +32,11 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
   final _dateOfBirth = TextEditingController();
 
   String? _sexe;
+
+  final _username = TextEditingController();
+  Timer? _usernameDebounce;
+  bool? _usernameAvailable;
+  bool _usernameChecking = false;
 
   bool _medicalUnlocked = false;
   bool _medicalLoading = false;
@@ -66,6 +74,8 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
     ]) {
       c.dispose();
     }
+    _username.dispose();
+    _usernameDebounce?.cancel();
     super.dispose();
   }
 
@@ -84,9 +94,50 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
     _address.text = p.address ?? '';
     _dateOfBirth.text = p.dateOfBirth?.toString().split(' ').first ?? '';
     _sexe = p.sexe;
+    _username.text = p.username ?? '';
     _seeded = true;
   }
 
+  String? _usernameHelper() {
+    if (_usernameChecking) return 'Checking availability...';
+    if (_usernameAvailable == true) return '✓ Available';
+    if (_usernameAvailable == false) return '✗ Not available';
+    final t = _username.text.trim();
+    if (t.isEmpty) return 'Optional. Leave blank to hide the @ handle.';
+    return '3-30 chars, lowercase, letters/numbers/underscore';
+  }
+
+  void _onUsernameChanged(String raw) {
+    _usernameDebounce?.cancel();
+    final normalized = raw.trim().toLowerCase();
+    if (normalized.isEmpty) {
+      setState(() { _usernameAvailable = null; _usernameChecking = false; });
+      return;
+    }
+    final current = ref.read(myProfileFullProvider).valueOrNull?.profile?.username ?? '';
+    if (normalized == current) {
+      setState(() { _usernameAvailable = true; _usernameChecking = false; });
+      return;
+    }
+    if (!RegExp(r'^[a-z0-9_]{3,30}$').hasMatch(normalized)) {
+      setState(() { _usernameAvailable = false; _usernameChecking = false; });
+      return;
+    }
+    setState(() { _usernameChecking = true; _usernameAvailable = null; });
+    _usernameDebounce = Timer(const Duration(milliseconds: 500), () async {
+      if (!mounted) return;
+      try {
+        final avail = await ref
+            .read(profileRepositoryProvider)
+            .checkUsernameAvailable(normalized);
+        if (!mounted) return;
+        setState(() { _usernameAvailable = avail; _usernameChecking = false; });
+      } catch (_) {
+        if (!mounted) return;
+        setState(() { _usernameChecking = false; });
+      }
+    });
+  }
   Future<void> _unlockMedical() async {
     final ok = await requireStepUp(context, ref);
     if (!ok || !mounted) return;
@@ -130,6 +181,16 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
+
+    final originalUsername = ref.read(myProfileFullProvider).valueOrNull?.profile?.username ?? '';
+    final newUsername = _username.text.trim();
+    if (newUsername.isNotEmpty && newUsername != originalUsername && _usernameAvailable != true) {
+      setState(() => _error = _usernameAvailable == false
+          ? 'Username "@$newUsername" is not available'
+          : 'Please wait for the username check to finish');
+      return;
+    }
+
     setState(() {
       _saving = true;
       _error = null;
@@ -146,6 +207,8 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
         if (_dateOfBirth.text.trim().isNotEmpty)
           'dateOfBirth': _dateOfBirth.text.trim(),
         if (_sexe != null) 'sexe': _sexe,
+        if (newUsername != originalUsername)
+          'username': newUsername.isEmpty ? null : newUsername,
       };
       await ref.read(profileRepositoryProvider).update(patch);
 
@@ -226,6 +289,31 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
               decoration: const InputDecoration(
                 labelText: 'Last name', border: OutlineInputBorder(),
               ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _username,
+              maxLength: 30,
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[a-z0-9_]')),
+              ],
+              decoration: InputDecoration(
+                labelText: 'Username',
+                hintText: 'your_handle',
+                prefixText: '@',
+                border: const OutlineInputBorder(),
+                counterText: '',
+                helperText: _usernameHelper(),
+                helperStyle: TextStyle(
+                  color: _usernameAvailable == true
+                      ? Colors.green
+                      : _usernameAvailable == false
+                          ? Colors.red
+                          : Colors.grey,
+                  fontSize: 12,
+                ),
+              ),
+              onChanged: _onUsernameChanged,
             ),
             const SizedBox(height: 12),
             TextField(

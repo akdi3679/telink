@@ -65,6 +65,8 @@ class _Body extends StatelessWidget {
         const SizedBox(height: 16),
         const _Header('Personal'),
         _row(Icons.wc_outlined, 'Sexe', _sexeLabel(p?.sexe)),
+        if ((p?.username ?? '').isNotEmpty)
+          _row(Icons.alternate_email, 'Username', '@${p!.username}'),
         _row(Icons.cake_outlined, 'Date of birth',
             p?.dateOfBirth?.toString().split(' ').first ?? '—'),
         if (data.associatedNames.isNotEmpty) ...[

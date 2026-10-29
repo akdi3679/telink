@@ -38,6 +38,8 @@ class ProfileHeader extends StatelessWidget {
         ? data.associatedNames.first.value
         : null;
 
+    final username = p?.username;
+
     final city = p?.city ?? '';
     final country = p?.country ?? '';
     final location = [city, country].where((s) => s.isNotEmpty).join(', ');
@@ -141,7 +143,17 @@ class ProfileHeader extends StatelessWidget {
                     ),
                 ],
               ),
-              if (headline.isNotEmpty)
+              if (username != null && username.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    '@$username',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),              if (headline.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(headline, style: theme.textTheme.bodyMedium),

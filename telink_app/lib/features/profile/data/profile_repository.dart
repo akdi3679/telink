@@ -26,6 +26,16 @@ class ProfileRepository {
 
   /// PATCH /users/me — base profile fields (name, headline, bio, work,
   /// photoPreset, bannerPreset, timeOfWeek, dateOfBirth, address, lat, lng).
+  Future<bool> checkUsernameAvailable(String name) async {
+    try {
+      final res = await _dio.get(
+        '/users/username/${Uri.encodeComponent(name)}/available',
+      );
+      return (res.data as Map)['available'] as bool? ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
   Future<Profile> update(Map<String, dynamic> patch) async {
     final res = await _dio.patch('/users/me', data: patch);
     final data = (res.data as Map).cast<String, dynamic>();

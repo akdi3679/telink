@@ -35,6 +35,7 @@ class Profile {
     final String? country;
     final String? photoUrl;
     final String? bannerUrl;
+    final String? username;
     final List<String> languages;
     final List<String> categories;
 
@@ -61,6 +62,7 @@ class Profile {
       this.country,
       this.photoUrl,
       this.bannerUrl,
+      this.username,
       this.languages = const [],
       this.categories = const [],
       this.timeOfWeek,
@@ -86,6 +88,7 @@ class Profile {
           country: j['country'] as String?,
           photoUrl: j['photoUrl'] as String?,
           bannerUrl: j['bannerUrl'] as String?,
+          username: j['username'] as String?,
           languages: (j['languages'] as List?)?.cast<String>() ?? const [],
           categories: (j['categories'] as List?)?.cast<String>() ?? const [],
           timeOfWeek: (j['timeOfWeek'] as num?)?.toInt(),
@@ -113,6 +116,7 @@ class Profile {
           'country': country,
           'photoUrl': photoUrl,
           'bannerUrl': bannerUrl,
+          'username': username,
           'languages': languages,
           'categories': categories,
           'timeOfWeek': timeOfWeek,
