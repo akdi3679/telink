@@ -23,8 +23,14 @@ const List<_Rule> _rules = [
   _Rule(['psycholog', 'therapist', 'counsel'], Icons.psychology),
   _Rule(['teacher', 'professor', 'instructor', 'lecturer', 'tutor'],
       Icons.school),
-  _Rule(['engineer', 'developer', 'programmer', 'software', 'architect'],
-      Icons.code),
+  _Rule(['developer', 'programmer', 'software', 'coder', 'programmeur',
+       'developpeur', 'développeur', 'frontend', 'backend', 'fullstack',
+       'full-stack', 'devops', 'web dev', 'mobile dev', 'app dev',
+       'مطور', 'مبرمج'],
+      Icons.laptop),
+  _Rule(['engineer', 'ingénieur', 'ingenieur', 'architect', 'architecte',
+       'مهندس'],
+      Icons.engineering),
   _Rule(['data scientist', 'data analyst', 'analyst'], Icons.analytics),
   _Rule(['designer', 'ux ', 'ui ', 'graphic'], Icons.palette),
   _Rule(['technician', 'mechanic', 'electrician', 'repair'], Icons.build),
@@ -65,12 +71,12 @@ const List<_Rule> _rules = [
 ];
 
 IconData iconForJobTitle(String? title) {
-  if (title == null || title.trim().isEmpty) return Icons.work_outline;
+  if (title == null || title.trim().isEmpty) return Icons.badge_outlined;
   final t = ' ${title.toLowerCase()} ';
   for (final rule in _rules) {
     for (final kw in rule.keywords) {
       if (t.contains(kw)) return rule.icon;
     }
   }
-  return Icons.work_outline;
+  return Icons.badge_outlined;
 }

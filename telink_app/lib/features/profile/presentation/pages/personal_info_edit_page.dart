@@ -98,40 +98,71 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
     _seeded = true;
   }
 
+  String? _usernameFormatError;
+
   String? _usernameHelper() {
-    if (_usernameChecking) return 'Checking availability...';
+    if (_usernameFormatError != null) return _usernameFormatError;
+    if (_usernameChecking) return 'Checking...';
     if (_usernameAvailable == true) return '✓ Available';
     if (_usernameAvailable == false) return '✗ Not available';
-    final t = _username.text.trim();
-    if (t.isEmpty) return 'Optional. Leave blank to hide the @ handle.';
-    return '3-30 chars, lowercase, letters/numbers/underscore';
+    if (_username.text.trim().isEmpty) {
+      return 'Optional. Leave blank to hide the @ handle.';
+    }
+    return '3-30 chars, lowercase, a-z 0-9 _';
   }
 
   void _onUsernameChanged(String raw) {
     _usernameDebounce?.cancel();
-    final normalized = raw.trim().toLowerCase();
-    if (normalized.isEmpty) {
-      setState(() { _usernameAvailable = null; _usernameChecking = false; });
+    final t = raw.trim().toLowerCase();
+    if (t.isEmpty) {
+      setState(() {
+        _usernameAvailable = null;
+        _usernameChecking = false;
+        _usernameFormatError = null;
+      });
       return;
     }
-    final current = ref.read(myProfileFullProvider).valueOrNull?.profile?.username ?? '';
-    if (normalized == current) {
-      setState(() { _usernameAvailable = true; _usernameChecking = false; });
+    String? formatError;
+    if (t.length < 3) {
+      formatError = 'Too short (min 3)';
+    } else if (t.length > 30) {
+      formatError = 'Too long (max 30)';
+    } else if (!RegExp(r'^[a-z0-9_]+$').hasMatch(t)) {
+      formatError = 'Only a-z, 0-9, _';
+    }
+    if (formatError != null) {
+      setState(() {
+        _usernameFormatError = formatError;
+        _usernameAvailable = null;
+        _usernameChecking = false;
+      });
       return;
     }
-    if (!RegExp(r'^[a-z0-9_]{3,30}$').hasMatch(normalized)) {
-      setState(() { _usernameAvailable = false; _usernameChecking = false; });
+    final current =
+        ref.read(myProfileFullProvider).valueOrNull?.profile?.username ?? '';
+    if (t == current) {
+      setState(() {
+        _usernameFormatError = null;
+        _usernameAvailable = true;
+        _usernameChecking = false;
+      });
       return;
     }
-    setState(() { _usernameChecking = true; _usernameAvailable = null; });
+    setState(() {
+      _usernameFormatError = null;
+      _usernameChecking = true;
+      _usernameAvailable = null;
+    });
     _usernameDebounce = Timer(const Duration(milliseconds: 500), () async {
       if (!mounted) return;
       try {
-        final avail = await ref
-            .read(profileRepositoryProvider)
-            .checkUsernameAvailable(normalized);
+        final avail =
+            await ref.read(profileRepositoryProvider).checkUsernameAvailable(t);
         if (!mounted) return;
-        setState(() { _usernameAvailable = avail; _usernameChecking = false; });
+        setState(() {
+          _usernameAvailable = avail;
+          _usernameChecking = false;
+        });
       } catch (_) {
         if (!mounted) return;
         setState(() { _usernameChecking = false; });
@@ -184,7 +215,13 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
 
     final originalUsername = ref.read(myProfileFullProvider).valueOrNull?.profile?.username ?? '';
     final newUsername = _username.text.trim();
-    if (newUsername.isNotEmpty && newUsername != originalUsername && _usernameAvailable != true) {
+    if (newUsername.isNotEmpty && _usernameFormatError != null) {
+      setState(() => _error = 'Fix username: $_usernameFormatError');
+      return;
+    }
+    if (newUsername.isNotEmpty &&
+        newUsername != originalUsername &&
+        _usernameAvailable != true) {
       setState(() => _error = _usernameAvailable == false
           ? 'Username "@$newUsername" is not available'
           : 'Please wait for the username check to finish');
@@ -305,9 +342,10 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
                 counterText: '',
                 helperText: _usernameHelper(),
                 helperStyle: TextStyle(
-                  color: _usernameAvailable == true
+                  color: (_usernameAvailable == true && _usernameFormatError == null)
                       ? Colors.green
-                      : _usernameAvailable == false
+                      : (_usernameFormatError != null ||
+                              _usernameAvailable == false)
                           ? Colors.red
                           : Colors.grey,
                   fontSize: 12,
