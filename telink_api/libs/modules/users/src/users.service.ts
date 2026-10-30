@@ -49,10 +49,26 @@ export class UsersService {
       }
     }
 
-    if ('username' in data && data.username !== null) {
-      const uname = String(data.username);
-      if (RESERVED_USERNAMES.has(uname)) {
-        throw BizErr.Conflict('this username is reserved');
+    if ('username' in data) {
+      const newUsername = data.username as string | null;
+      const isChange = newUsername !== existing.username;
+      if (!isChange) {
+        delete data.username;
+      } else {
+        if (existing.usernameChangedAt) {
+          const cooldownEnds = new Date(
+            existing.usernameChangedAt.getTime() + 60 * 24 * 60 * 60 * 1000,
+          );
+          if (cooldownEnds > new Date()) {
+            throw BizErr.Conflict(
+              `Username can be changed again on ${cooldownEnds.toISOString().slice(0, 10)}`,
+            );
+          }
+        }
+        if (newUsername !== null && RESERVED_USERNAMES.has(newUsername)) {
+          throw BizErr.Conflict('this username is reserved');
+        }
+        data.usernameChangedAt = new Date();
       }
     }
 
@@ -121,6 +137,7 @@ export class UsersService {
           const {
             sexe: _sexe,
             medicalVisibility: _mv,
+            usernameChangedAt: _uca,
             ...rest
           } = user.profile as Record<string, unknown>;
           return {

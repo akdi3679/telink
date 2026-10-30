@@ -49,7 +49,8 @@ model Profile {
   userId        String   @id @map("user_id") @db.Uuid
   firstName     String   @map("first_name")
   lastName      String   @map("last_name")
-  username      String?  @unique
+  username           String?   @unique
+  usernameChangedAt  DateTime? @map("username_changed_at")
   role          String
   jobTitle      String   @map("job_title")
   headline      String?

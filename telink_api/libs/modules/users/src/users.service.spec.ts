@@ -95,6 +95,50 @@ describe('UsersService', () => {
     });
   });
 
+  describe('updateMe username cooldown', () => {
+    it('blocks change within 60 days', async () => {
+      prisma.profile.findUnique.mockResolvedValue({
+        userId: 'u-1',
+        username: 'old_name',
+        usernameChangedAt: new Date(),
+      });
+      await expect(
+        service.updateMe('u-1', { username: 'new_name' }),
+      ).rejects.toThrow(/can be changed again/i);
+    });
+
+    it('allows change after 60 days', async () => {
+      const past = new Date(Date.now() - 61 * 24 * 60 * 60 * 1000);
+      prisma.profile.findUnique.mockResolvedValue({
+        userId: 'u-1',
+        username: 'old_name',
+        usernameChangedAt: past,
+      });
+      prisma.profile.update.mockResolvedValue({
+        userId: 'u-1',
+        username: 'new_name',
+        usernameChangedAt: new Date(),
+      });
+      const res: any = await service.updateMe('u-1', { username: 'new_name' });
+      expect(res.profile.username).toBe('new_name');
+    });
+
+    it('skips cooldown when no actual change', async () => {
+      prisma.profile.findUnique.mockResolvedValue({
+        userId: 'u-1',
+        username: 'same_name',
+        usernameChangedAt: new Date(),
+      });
+      prisma.profile.update.mockResolvedValue({
+        userId: 'u-1',
+        username: 'same_name',
+      });
+      await service.updateMe('u-1', { username: 'same_name' });
+      const call = prisma.profile.update.mock.calls[0][0];
+      expect(call.data.username).toBeUndefined();
+      expect(call.data.usernameChangedAt).toBeUndefined();
+    });
+  });
   describe('getPublic', () => {
     const fullUser = {
       id: 'u-1',

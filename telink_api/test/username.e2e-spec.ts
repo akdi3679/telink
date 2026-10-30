@@ -78,6 +78,7 @@ describe('Username (e2e)', () => {
   });
 
   it('alice updates username -> 200, old name freed', async () => {
+    await prisma.profile.update({ where: { userId: alice.userId }, data: { usernameChangedAt: null } });
     await request(app.getHttpServer()).patch('/users/me')
       .set('Authorization', `Bearer ${alice.token}`)
       .send({ username: ALICE_NEW }).expect(200);
@@ -88,6 +89,7 @@ describe('Username (e2e)', () => {
   });
 
   it('alice unsets via null -> 200, username null', async () => {
+    await prisma.profile.update({ where: { userId: alice.userId }, data: { usernameChangedAt: null } });
     const res = await request(app.getHttpServer()).patch('/users/me')
       .set('Authorization', `Bearer ${alice.token}`)
       .send({ username: null }).expect(200);
@@ -95,6 +97,7 @@ describe('Username (e2e)', () => {
   });
 
   it('bob tries alice2 name -> 409', async () => {
+    await prisma.profile.update({ where: { userId: alice.userId }, data: { usernameChangedAt: null } });
     await request(app.getHttpServer()).patch('/users/me')
       .set('Authorization', `Bearer ${alice.token}`).send({ username: ALICE_NEW }).expect(200);
     await request(app.getHttpServer()).patch('/users/me')
@@ -142,6 +145,51 @@ describe('Username (e2e)', () => {
     expect(res.body.available).toBe(false);
   });
 
+  it('auto-gen on signup: username exists with format, usernameChangedAt null', async () => {
+    const u = await prisma.user.findFirst({ where: { email: EMAIL_B } });
+    expect(u).toBeTruthy();
+    const p = await prisma.profile.findUnique({ where: { userId: u!.id } });
+    expect(p?.username).toBeTruthy();
+    expect(p?.username).toMatch(/^[a-z0-9_]{3,30}$/);
+    expect(p?.usernameChangedAt).toBeNull();
+  });
+
+  it('first change is allowed and sets usernameChangedAt', async () => {
+    const newName = 'firstchg_' + Date.now().toString(36);
+    const res = await request(app.getHttpServer())
+      .patch('/users/me')
+      .set('Authorization', 'Bearer ' + bob.token)
+      .send({ username: newName })
+      .expect(200);
+    expect(res.body.profile.username).toBe(newName);
+    expect(res.body.profile.usernameChangedAt).toBeTruthy();
+  });
+
+  it('immediate second change is blocked (409 with cooldown date)', async () => {
+    const res = await request(app.getHttpServer())
+      .patch('/users/me')
+      .set('Authorization', 'Bearer ' + bob.token)
+      .send({ username: 'another_' + Date.now().toString(36) })
+      .expect(409);
+    expect(res.body.message).toMatch(/can be changed again/i);
+  });
+
+  it('stranger does not see usernameChangedAt', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/users/' + alice.userId)
+      .set('Authorization', 'Bearer ' + bob.token)
+      .expect(200);
+    expect(res.body.profile.username).toBeTruthy();
+    expect(res.body.profile.usernameChangedAt).toBeUndefined();
+  });
+
+  it('owner sees usernameChangedAt via GET /users/me', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/users/me')
+      .set('Authorization', 'Bearer ' + alice.token)
+      .expect(200);
+    expect(res.body.profile.usernameChangedAt).toBeTruthy();
+  });
   it('availability false for reserved name', async () => {
     const res = await request(app.getHttpServer())
       .get(`/users/username/admin/available`)

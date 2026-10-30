@@ -274,6 +274,11 @@ export class AuthService {
 
     const passwordHash = await argonHash(input.password);
 
+    const autoUsername = await this.generateUniqueUsername(
+      input.firstName.trim(),
+      input.lastName.trim(),
+    );
+
     const user = await this.prisma.user.create({
       data: {
         phone: pending.phone,
@@ -286,6 +291,7 @@ export class AuthService {
             lastName: input.lastName.trim(),
             role: input.role,
             jobTitle: input.jobTitle.trim(),
+            username: autoUsername,
           },
         },
       },
@@ -524,6 +530,49 @@ export class AuthService {
   }
 
   // ── Helpers ─────────────────────────────────────────────────
+  private slugifyName(first: string, last: string): string {
+    const normalize = (s: string) =>
+      s
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9_]+/g, '_')
+        .replace(/_+/g, '_')
+        .replace(/^_+|_+$/g, '');
+    const a = normalize(first);
+    const b = normalize(last);
+    const combined = [a, b].filter(Boolean).join('_');
+    if (combined.length < 3) return '';
+    return combined.slice(0, 30);
+  }
+
+  private async generateUniqueUsername(
+    firstName: string,
+    lastName: string,
+  ): Promise<string> {
+    const RESERVED = new Set([
+      'admin', 'support', 'telink', 'api', 'help', 'root', 'system',
+    ]);
+    const random = () => 'user_' + Math.random().toString(36).slice(2, 8);
+
+    let base = this.slugifyName(firstName, lastName);
+    if (!base || RESERVED.has(base)) base = random();
+
+    let candidate = base;
+    let suffix = 0;
+    while (true) {
+      const taken =
+        (await this.prisma.profile.findFirst({
+          where: { username: candidate },
+          select: { userId: true },
+        })) !== null;
+      if (!taken && !RESERVED.has(candidate)) return candidate;
+      suffix++;
+      if (suffix > 999) { candidate = random(); suffix = 0; continue; }
+      const maxBase = 30 - String(suffix).length - 1;
+      candidate = base.slice(0, maxBase) + '_' + suffix;
+    }
+  }
   private async issueTokens(
     userId: string,
     phone: string,
