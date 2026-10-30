@@ -34,19 +34,20 @@ describe('ProfileCompletionService', () => {
       travels: [],
       formations: [],
       associatedNames: [],
+        services: [],
     };
   }
 
-  it('returns 12 sections, 0% when nothing set', async () => {
+  it('returns 13 sections, 0% when nothing set', async () => {
     prisma.user.findUnique.mockResolvedValue(emptyUser());
     const r = await service.compute('u1');
-    expect(r.sections.length).toBe(12);
+    expect(r.sections.length).toBe(13);
     expect(r.percent).toBe(0);
     const keys = r.sections.map((s) => s.key);
     expect(keys).toEqual([
       'base', 'medical', 'earnings', 'skills', 'education', 'experience',
       'hobbies', 'interests', 'travels', 'formations', 'associated-names',
-      'preferences',
+      'services', 'preferences',
     ]);
   });
 
@@ -75,6 +76,7 @@ describe('ProfileCompletionService', () => {
       interests: [{ id: '1' }],
       travels: [{ id: '1' }],
       formations: [{ id: '1' }],
+      services: [{ id: '1' }],
       associatedNames: [{ id: '1' }],
     });
     const r = await service.compute('u1');

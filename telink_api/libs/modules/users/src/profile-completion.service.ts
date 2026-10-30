@@ -38,6 +38,7 @@ export class ProfileCompletionService {
         travels: { select: { id: true } },
         formations: { select: { id: true } },
         associatedNames: { select: { id: true } },
+        services: { select: { id: true } },
       },
     });
     if (!user) throw new NotFoundException('User not found');
@@ -67,6 +68,7 @@ export class ProfileCompletionService {
         'Associated names',
         user.associatedNames.length,
       ),
+      this.countSection('services', 'Services', user.services.length),
       this.singleSection('preferences', 'Preferences', prefsCount > 0),
     ];
 
