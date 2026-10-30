@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -284,7 +285,17 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
       );
       Navigator.of(context).pop();
     } catch (e) {
-      setState(() => _error = 'Save failed: $e');
+      String msg = 'Save failed. Try again.';
+      if (e is DioException) {
+        final data = e.response?.data;
+        if (data is Map && data['message'] is String) {
+          final m = (data['message'] as String).trim();
+          if (m.isNotEmpty) msg = m;
+        } else if (e.response?.statusCode == 409) {
+          msg = 'Conflict. Try a different value.';
+        }
+      }
+      if (mounted) setState(() => _error = msg);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
