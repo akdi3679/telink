@@ -69,12 +69,8 @@ class _Body extends StatelessWidget {
           _row(Icons.alternate_email, 'Username', '@${p!.username}'),
         _row(Icons.cake_outlined, 'Date of birth',
             p?.dateOfBirth?.toString().split(' ').first ?? '—'),
-        if (data.associatedNames.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          const _Header('Also known as'),
-          for (final a in data.associatedNames)
-            _row(Icons.badge_outlined, a.label, a.value),
-        ],
+        if (data.associatedNames.isNotEmpty)
+          _row(Icons.badge_outlined, 'Nickname', data.associatedNames.first.value),
         const SizedBox(height: 16),
         if ((p?.bio ?? '').isNotEmpty) ...[
           const SizedBox(height: 16),
