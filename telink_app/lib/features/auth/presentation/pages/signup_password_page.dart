@@ -27,11 +27,14 @@ class _SignupPasswordPageState extends ConsumerState<SignupPasswordPage> {
     final pwd = _pwd.text;
     final confirm = _confirm.text;
 
-    if (pwd.length < 8 ||
-        !RegExp(r'[A-Za-z]').hasMatch(pwd) ||
+    if (pwd.length < 10) {
+      setState(() => _error = 'Password must be at least 10 characters');
+      return;
+    }
+    if (!RegExp(r'[A-Za-z]').hasMatch(pwd) ||
         !RegExp(r'\d').hasMatch(pwd)) {
       setState(() =>
-          _error = 'At least 8 characters, with a letter and a number');
+          _error = 'Password must contain a letter and a digit');
       return;
     }
     if (pwd != confirm) {

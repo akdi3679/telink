@@ -66,10 +66,9 @@ class _SignupStartPageState extends ConsumerState<SignupStartPage> {
           solution = s.solution;
         }
       }
-      // Ensure "Securing..." is visible long enough. On localhost the whole
-      // cycle is ~150ms — under the ~300ms perceptual threshold. Pad to 800ms.
+      // Keep the button state visible just long enough to prevent flicker.
       final elapsed = DateTime.now().difference(solveStart);
-      const minDisplay = Duration(milliseconds: 800);
+      const minDisplay = Duration(milliseconds: 300);
       if (elapsed < minDisplay) {
         await Future<void>.delayed(minDisplay - elapsed);
       }
@@ -104,7 +103,6 @@ class _SignupStartPageState extends ConsumerState<SignupStartPage> {
   String _buttonLabel() {
     switch (_phase) {
       case _Phase.solving:
-        return 'Securing...';
       case _Phase.submitting:
         return 'Sending code...';
       case _Phase.idle:
@@ -175,14 +173,7 @@ class _SignupStartPageState extends ConsumerState<SignupStartPage> {
                       )
                     : const Text('Send code'),
               ),
-              if (_phase == _Phase.solving) ...[
-                const SizedBox(height: 12),
-                Text(
-                  'Verifying your device (a few seconds)...',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
+
             ],
           ),
         ),
