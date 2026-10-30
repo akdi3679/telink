@@ -294,13 +294,13 @@ Body fields (create): title (required), serviceType (required, one of volunteer|
 GET /profile/me includes services: UserService[]. Services are shown on the profile header as a collapsible card list (Services (N) toggle) and on the Personal tab as a horizontal card row with + Add.
 
 5. Completion algorithm
-ProfileCompletionService.compute runs one user.findUnique with include for every relation, then counts in memory. 12 sections, equally weighted. Percent = round(sum(sectionRatio) / 12 × 100).
+ProfileCompletionService.compute runs one user.findUnique with include for every relation, then counts in memory. 13 sections, equally weighted. Percent = round(sum(sectionRatio) / 13 × 100).
 
 Section Filled when
 base  14 fields: firstName, lastName, role, jobTitle, headline, bio, workTitle, workCompany, city, country, photoUrl, bannerUrl, timeOfWeek, dateOfBirth — proportional
 medical At least 3 of 6 core fields set: blood, weight, height, emergencyName, emergencyPhone, emergencyRelation
 earnings  hourlyRate non-null
-skills, education, experience, hobbies, interests, travels, formations, associated-names  Row count ≥ 1 for each
+skills, education, experience, hobbies, interests, travels, formations, associated-names, services  Row count ≥ 1 for each
 preferences Any one of the 3 preference rows exists
 missing array on each section lists concrete suggestions for the client.
 
