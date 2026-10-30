@@ -39,6 +39,17 @@ class DioClient {
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
+          // Respect an explicitly-set Authorization header. This is used
+          // by /profile/job-titles during signup, where the caller supplies
+          // a signup-scoped JWT instead of the (possibly stale) session
+          // access token from secure storage. Without this guard, a stale
+          // token in storage would overwrite the caller's header and every
+          // such request would 401.
+          if (options.headers.containsKey('Authorization')) {
+            handler.next(options);
+            return;
+          }
+
           // Read the token defensively. If secure storage is broken on
           // this device, we proceed without a token rather than crashing
           // the request. Endpoints that require auth will return 401 and
