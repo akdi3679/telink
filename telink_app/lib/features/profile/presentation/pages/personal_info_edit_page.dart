@@ -8,8 +8,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/models/profile_lists.dart';
-import '../providers/profile_lists_providers.dart';
 import '../providers/profile_providers.dart';
 import '../stepup_actions.dart';
 
@@ -35,6 +33,7 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
   String? _sexe;
 
   final _username = TextEditingController();
+  final _nickname = TextEditingController();
   Timer? _usernameDebounce;
   bool? _usernameAvailable;
   bool _usernameChecking = false;
@@ -76,6 +75,7 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
       c.dispose();
     }
     _username.dispose();
+    _nickname.dispose();
     _usernameDebounce?.cancel();
     super.dispose();
   }
@@ -96,6 +96,9 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
     _dateOfBirth.text = p.dateOfBirth?.toString().split(' ').first ?? '';
     _sexe = p.sexe;
     _username.text = p.username ?? '';
+    _nickname.text = data.associatedNames.isNotEmpty
+        ? data.associatedNames.first.value
+        : '';
     _seeded = true;
   }
 
@@ -214,7 +217,11 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final originalUsername = ref.read(myProfileFullProvider).valueOrNull?.profile?.username ?? '';
+    final currentProfile = ref.read(myProfileFullProvider).valueOrNull;
+    final originalUsername = currentProfile?.profile?.username ?? '';
+    final originalNickname = (currentProfile?.associatedNames.isNotEmpty ?? false)
+        ? currentProfile!.associatedNames.first.value
+        : '';
     final newUsername = _username.text.trim();
     if (newUsername.isNotEmpty && _usernameFormatError != null) {
       setState(() => _error = 'Fix username: $_usernameFormatError');
@@ -249,6 +256,34 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
           'username': newUsername.isEmpty ? null : newUsername,
       };
       await ref.read(profileRepositoryProvider).update(patch);
+
+      // Nickname: saved as the first associated name. Only touches the
+      // backend when the value actually changed. Best-effort — a failure
+      // here doesn't block the rest of the save.
+      final newNickname = _nickname.text.trim();
+      if (newNickname != originalNickname) {
+        try {
+          if (currentProfile != null) {
+            for (final n in currentProfile.associatedNames) {
+              try {
+                await ref
+                    .read(profileItemsRepositoryProvider)
+                    .deleteAssociatedName(n.id);
+              } catch (_) {}
+            }
+          }
+          if (newNickname.isNotEmpty) {
+            await ref
+                .read(profileItemsRepositoryProvider)
+                .createAssociatedName({
+              'label': 'Nickname',
+              'value': newNickname,
+            });
+          }
+        } catch (e) {
+          debugPrint('Nickname save failed: $e');
+        }
+      }
 
       if (_medicalUnlocked) {
         await ref.read(profileItemsRepositoryProvider).upsertMedical({
@@ -336,6 +371,17 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
               controller: _lastName,
               decoration: const InputDecoration(
                 labelText: 'Last name', border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _nickname,
+              maxLength: 40,
+              decoration: const InputDecoration(
+                labelText: 'Nickname',
+                hintText: 'Shown as #nickname next to your name',
+                border: OutlineInputBorder(),
+                counterText: '',
               ),
             ),
             const SizedBox(height: 12),
@@ -429,18 +475,7 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
                 labelText: 'Address', border: OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 20),
-            Text('Also known as',
-                style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text(
-              'Nicknames, maiden name, transliteration. The first one is '
-              'shown under your main name. Saves on add/delete immediately.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 8),
-            const _AssociatedNamesInlineEditor(),
-            const SizedBox(height: 20),
+
             Row(
               children: [
                 Icon(Icons.lock_outline,
@@ -626,144 +661,6 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
   }
 }
 
-/// Inline associated-names editor. List + add row. Each mutation saves
-/// immediately and refreshes the provider.
-class _AssociatedNamesInlineEditor extends ConsumerStatefulWidget {
-  const _AssociatedNamesInlineEditor();
-
-  @override
-  ConsumerState<_AssociatedNamesInlineEditor> createState() =>
-      _AssociatedNamesInlineEditorState();
-}
-
-class _AssociatedNamesInlineEditorState
-    extends ConsumerState<_AssociatedNamesInlineEditor> {
-  final _label = TextEditingController();
-  final _value = TextEditingController();
-  bool _adding = false;
-
-  @override
-  void dispose() {
-    _label.dispose();
-    _value.dispose();
-    super.dispose();
-  }
-
-  Future<void> _add() async {
-    final label = _label.text.trim();
-    final value = _value.text.trim();
-    if (label.isEmpty || value.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Both label and name are required.')),
-      );
-      return;
-    }
-    setState(() => _adding = true);
-    try {
-      await ref.read(profileItemsRepositoryProvider).createAssociatedName({
-        'label': label,
-        'value': value,
-      });
-      _label.clear();
-      _value.clear();
-      ref.invalidate(associatedNamesProvider);
-      ref.invalidate(myProfileFullProvider);
-      ref.invalidate(myCompletionProvider);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed: $e')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _adding = false);
-    }
-  }
-
-  Future<void> _delete(AssociatedName n) async {
-    try {
-      await ref
-          .read(profileItemsRepositoryProvider)
-          .deleteAssociatedName(n.id);
-      ref.invalidate(associatedNamesProvider);
-      ref.invalidate(myProfileFullProvider);
-      ref.invalidate(myCompletionProvider);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed: $e')),
-        );
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final async = ref.watch(associatedNamesProvider);
-    return async.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.symmetric(vertical: 8),
-        child: LinearProgressIndicator(minHeight: 2),
-      ),
-      error: (e, _) => Text('Error: $e'),
-      data: (names) => Column(
-        children: [
-          for (final n in names)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              leading: const Icon(Icons.badge_outlined, size: 18),
-              title: Text(n.value),
-              subtitle: Text(n.label),
-              trailing: IconButton(
-                icon: const Icon(Icons.delete_outline, size: 18),
-                onPressed: () => _delete(n),
-              ),
-            ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              Expanded(
-                flex: 2,
-                child: TextField(
-                  controller: _label,
-                  decoration: const InputDecoration(
-                    labelText: 'Label',
-                    hintText: 'Nickname',
-                    border: OutlineInputBorder(),
-                    isDense: true,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 3,
-                child: TextField(
-                  controller: _value,
-                  decoration: const InputDecoration(
-                    labelText: 'Name',
-                    hintText: 'Sam',
-                    border: OutlineInputBorder(),
-                    isDense: true,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              IconButton(
-                icon: _adding
-                    ? const SizedBox(
-                        width: 18, height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.add),
-                onPressed: _adding ? null : _add,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
 class _VisibilityToggle extends StatelessWidget {
   final bool isPublic;
   final ValueChanged<bool> onChanged;
