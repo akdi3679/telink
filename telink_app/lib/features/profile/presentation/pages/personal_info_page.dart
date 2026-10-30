@@ -76,6 +76,17 @@ class _Body extends StatelessWidget {
             _row(Icons.badge_outlined, a.label, a.value),
         ],
         const SizedBox(height: 16),
+        if ((p?.bio ?? '').isNotEmpty) ...[
+          const SizedBox(height: 16),
+          const _Header('About'),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Text(
+              p!.bio!,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
+        ],
         const _Header('Medical'),
         const Card(
           child: ListTile(
