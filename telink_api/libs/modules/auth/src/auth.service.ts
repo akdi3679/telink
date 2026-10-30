@@ -274,29 +274,49 @@ export class AuthService {
 
     const passwordHash = await argonHash(input.password);
 
-    const autoUsername = await this.generateUniqueUsername(
-      input.firstName.trim(),
-      input.lastName.trim(),
-    );
-
-    const user = await this.prisma.user.create({
-      data: {
-        phone: pending.phone,
-        email: pending.email,
-        emailVerified: true,
-        passwordHash,
-        profile: {
-          create: {
-            firstName: input.firstName.trim(),
-            lastName: input.lastName.trim(),
-            role: input.role,
-            jobTitle: input.jobTitle.trim(),
-            username: autoUsername,
-          },
-        },
-      },
-      include: { profile: true },
-    });
+    // Auto-generate username + create user in a retry loop. If two signups
+    // race with the same firstName+lastName, both may generate the same
+    // candidate. The DB @unique on username rejects the loser with P2002 —
+    // we regenerate + retry up to 5 times so the loser still signs up
+    // successfully with a _1 suffix instead of getting a confusing 409.
+    const MAX_ATTEMPTS = 5;
+    const user = await (async () => {
+      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+        const autoUsername = await this.generateUniqueUsername(
+          input.firstName.trim(),
+          input.lastName.trim(),
+        );
+        try {
+          return await this.prisma.user.create({
+            data: {
+              phone: pending.phone,
+              email: pending.email,
+              emailVerified: true,
+              passwordHash,
+              profile: {
+                create: {
+                  firstName: input.firstName.trim(),
+                  lastName: input.lastName.trim(),
+                  role: input.role,
+                  jobTitle: input.jobTitle.trim(),
+                  username: autoUsername,
+                },
+              },
+            },
+            include: { profile: true },
+          });
+        } catch (e) {
+          const code = (e as { code?: string })?.code;
+          if (code === 'P2002' && attempt < MAX_ATTEMPTS - 1) {
+            continue;
+          }
+          throw e;
+        }
+      }
+      throw BizErr.Conflict(
+        'Could not assign a unique username. Please try again.',
+      );
+    })();
 
     await this.prisma.pendingSignup.delete({ where: { id: pending.id } });
 
