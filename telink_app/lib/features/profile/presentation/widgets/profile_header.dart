@@ -158,12 +158,12 @@ class ProfileHeader extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(headline, style: theme.textTheme.bodyMedium),
                 ),
-              if (jobTitle.isNotEmpty)
+              if (headline.isEmpty && jobTitle.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.only(top: 2),
+                  padding: const EdgeInsets.only(top: 6),
                   child: Text(
                     '$jobTitle${workCompany.isNotEmpty ? ' at $workCompany' : ''}',
-                    style: theme.textTheme.bodySmall?.copyWith(
+                    style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
