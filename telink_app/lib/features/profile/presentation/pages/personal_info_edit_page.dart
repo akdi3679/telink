@@ -34,6 +34,7 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
 
   final _username = TextEditingController();
   final _nickname = TextEditingController();
+  final _availabilityCtrl = TextEditingController();
   Timer? _usernameDebounce;
   bool? _usernameAvailable;
   bool _usernameChecking = false;
@@ -76,6 +77,7 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
     }
     _username.dispose();
     _nickname.dispose();
+    _availabilityCtrl.dispose();
     _usernameDebounce?.cancel();
     super.dispose();
   }
@@ -94,7 +96,8 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
     _country.text = p.country ?? '';
     _address.text = p.address ?? '';
     _dateOfBirth.text = p.dateOfBirth?.toString().split(' ').first ?? '';
-    _sexe = p.sexe;
+    _sexe = (p.sexe == 'male' || p.sexe == 'female') ? p.sexe : null;
+    _availabilityCtrl.text = p.availabilityStatus ?? '';
     _username.text = p.username ?? '';
     _nickname.text = data.associatedNames.isNotEmpty
         ? data.associatedNames.first.value
@@ -116,6 +119,7 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
   }
 
   void _onUsernameChanged(String raw) {
+    _availabilityCtrl.dispose();
     _usernameDebounce?.cancel();
     final t = raw.trim().toLowerCase();
     if (t.isEmpty) {
@@ -252,6 +256,7 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
         if (_dateOfBirth.text.trim().isNotEmpty)
           'dateOfBirth': _dateOfBirth.text.trim(),
         if (_sexe != null) 'sexe': _sexe,
+        'availabilityStatus': _availabilityCtrl.text.trim().isEmpty ? null : _availabilityCtrl.text.trim(),
         if (newUsername != originalUsername)
           'username': newUsername.isEmpty ? null : newUsername,
       };
@@ -437,12 +442,20 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
                 DropdownMenuItem(value: null, child: Text('Not set')),
                 DropdownMenuItem(value: 'male', child: Text('Male')),
                 DropdownMenuItem(value: 'female', child: Text('Female')),
-                DropdownMenuItem(value: 'other', child: Text('Other')),
-                DropdownMenuItem(
-                    value: 'prefer_not_to_say',
-                    child: Text('Prefer not to say')),
               ],
               onChanged: (v) => setState(() => _sexe = v),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _availabilityCtrl,
+              maxLength: 80,
+              decoration: const InputDecoration(
+                labelText: 'Availability',
+                hintText: 'e.g. Open to work, Open to collaborate, Retired',
+                border: OutlineInputBorder(),
+                counterText: '',
+                helperText: 'Leave blank to hide',
+              ),
             ),
             const SizedBox(height: 12),
             TextField(

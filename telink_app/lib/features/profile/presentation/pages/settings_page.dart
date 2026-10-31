@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/routing/routes.dart';
+import 'account_type_page.dart';
 import 'call_sms_prefs_page.dart';
 import 'notification_prefs_page.dart';
 import 'privacy_prefs_page.dart';
@@ -51,6 +52,14 @@ class SettingsPage extends StatelessWidget {
             title: 'Personal information',
             subtitle: 'Name, contact, medical, sexe',
             onTap: () => context.push('/profile/personal-info'),
+          ),
+          card(
+            icon: Icons.badge_outlined,
+            title: 'Account type',
+            subtitle: 'Student, employee, company...',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const AccountTypePage()),
+            ),
           ),
           card(
             icon: Icons.lock_outline,

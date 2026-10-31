@@ -247,6 +247,8 @@ GET /profile/roles — returns `{ catalog, current, locked }`. Catalog = 9 activ
 
 PATCH /profile/roles — body `{ roles: string[] }`. Personal roles change freely. Once any entity role is held the account is locked forever (409). Empty array → 400. Invalid key → 400.
 
+Mobile: Account type page (Settings → Account type) uses `GET /profile/roles` + `PATCH /profile/roles`. Shows 9-role catalog with category tags (Personal / Entity). Entity role selection triggers a lock banner; all checkboxes disabled afterward. Sexe reduced to Not set / Male / Female (Other & prefer_not_to_say removed). Availability added as a text field in the editor; renders as a small green-dot pill under the headline on the profile header.
+
 GET /users/:id — privacy-aware.
 
 Owner or admin → full record.

@@ -22,10 +22,14 @@ export class RolesService {
       }),
     ]);
 
+    const activeKeys = new Set(catalog.map((c) => c.key));
+    const currentKeys = current
+      .map((r) => r.role)
+      .filter((k) => activeKeys.has(k));
+
     const entityKeys = new Set(
       catalog.filter((c) => c.category === 'entity').map((c) => c.key),
     );
-    const currentKeys = current.map((r) => r.role);
     const locked = currentKeys.some((k) => entityKeys.has(k));
 
     return { catalog, current: currentKeys, locked };
