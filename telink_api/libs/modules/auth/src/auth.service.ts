@@ -300,6 +300,9 @@ export class AuthService {
                   role: input.role,
                   jobTitle: input.jobTitle.trim(),
                   username: autoUsername,
+                  roles: {
+                    create: [{ role: input.role }],
+                  },
                 },
               },
             },

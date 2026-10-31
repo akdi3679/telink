@@ -1,12 +1,13 @@
 export const ROLES = [
   'student',
-  'employer',
-  'organization',
-  'entrepreneur',
-  'company',
+  'employee',
   'freelancer',
-  'personal_use',
+  'entrepreneur',
   'investor',
+  'personal_use',
+  'organization',
+  'company',
+  'government',
 ] as const;
 
 export type Role = (typeof ROLES)[number];

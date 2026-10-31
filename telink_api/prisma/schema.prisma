@@ -81,10 +81,20 @@ model Profile {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roles UserRole[]
 
   @@map("profiles")
 }
 
+model RoleCatalog {
+  key       String  @id
+  label     String
+  category  String
+  sortOrder Int     @default(0) @map("sort_order")
+  active    Boolean @default(true)
+
+  @@map("role_catalog")
+}
 model PendingSignup {
   id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   phone      String
@@ -490,4 +500,14 @@ model UserService {
 
   @@index([userId])
   @@map("user_services")
+}
+
+model UserRole {
+  userId String  @map("user_id") @db.Uuid
+  role   String
+  profile Profile @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@id([userId, role])
+  @@index([userId])
+  @@map("user_roles")
 }

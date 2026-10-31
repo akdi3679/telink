@@ -243,6 +243,10 @@ GET/PUT /profile/preferences/notifications — 8 booleans.
 Public view
 GET /users/username/:name/available — { available: true | false }. Returns false for taken names, invalid format, and reserved words. Auth required. Used by mobile for live availability check.
 
+GET /profile/roles — returns `{ catalog, current, locked }`. Catalog = 9 active roles (6 personal: student, employee, freelancer, entrepreneur, investor, personal_use; 3 entity: organization, company, government) from `role_catalog` table. `locked` = true when user holds any entity role.
+
+PATCH /profile/roles — body `{ roles: string[] }`. Personal roles change freely. Once any entity role is held the account is locked forever (409). Empty array → 400. Invalid key → 400.
+
 GET /users/:id — privacy-aware.
 
 Owner or admin → full record.

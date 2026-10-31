@@ -11,20 +11,20 @@ import { ProfileSingleService } from './profile-single.service';
 import { JobTitlesController } from './job-titles.controller';
 import { JobTitlesService } from './job-titles.service';
 import { AvatarController } from './avatar.controller';
+import { RolesController } from './roles.controller';
+import { RolesService } from './roles.service';
 import { AuthModule } from '@telink/modules/auth';
 
 @Module({
   imports: [AuthModule],
-  controllers: [
-    UsersController,
+  controllers: [RolesController, UsersController,
     ProfileController,
     ProfileItemsController,
     ProfileSingleController,
     JobTitlesController,
     AvatarController,
   ],
-  providers: [
-    UsersService,
+  providers: [RolesService, UsersService,
     ProfileService,
     ProfileCompletionService,
     ProfileItemsService,
