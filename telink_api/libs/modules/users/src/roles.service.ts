@@ -5,12 +5,26 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '@telink/core';
 
+export interface RoleCatalogEntry {
+  key: string;
+  label: string;
+  category: string;
+  sortOrder: number;
+}
+
+export interface RolesState {
+  catalog: RoleCatalogEntry[];
+  current: string | null;
+  category: string | null;
+  locked: boolean;
+}
+
 @Injectable()
 export class RolesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getForUser(userId: string) {
-    const [catalog, current] = await Promise.all([
+  async getForUser(userId: string): Promise<RolesState> {
+    const [allCatalog, currentRows] = await Promise.all([
       this.prisma.roleCatalog.findMany({
         where: { active: true },
         orderBy: { sortOrder: 'asc' },
@@ -22,25 +36,34 @@ export class RolesService {
       }),
     ]);
 
-    const activeKeys = new Set(catalog.map((c) => c.key));
-    const currentKeys = current
-      .map((r) => r.role)
-      .filter((k) => activeKeys.has(k));
+    const activeKeys = new Set(allCatalog.map((r) => r.key));
+    const currentRole =
+      currentRows.map((r) => r.role).find((k) => activeKeys.has(k)) ?? null;
 
-    const entityKeys = new Set(
-      catalog.filter((c) => c.category === 'entity').map((c) => c.key),
-    );
-    const locked = currentKeys.some((k) => entityKeys.has(k));
+    const currentCategory = currentRole
+      ? allCatalog.find((c) => c.key === currentRole)?.category ?? null
+      : null;
 
-    return { catalog, current: currentKeys, locked };
+    const visibleCatalog = currentCategory
+      ? allCatalog.filter((c) => c.category === currentCategory)
+      : allCatalog;
+
+    const locked = currentCategory === 'entity';
+
+    return {
+      catalog: visibleCatalog,
+      current: currentRole,
+      category: currentCategory,
+      locked,
+    };
   }
 
-  async setForUser(userId: string, newRoles: string[]) {
-    if (!Array.isArray(newRoles) || newRoles.length === 0) {
-      throw new BadRequestException('At least one role is required');
+  async setForUser(userId: string, newRole: string): Promise<RolesState> {
+    if (!newRole || !newRole.trim()) {
+      throw new BadRequestException('A role is required');
     }
 
-    const [catalog, current] = await Promise.all([
+    const [allCatalog, currentRows] = await Promise.all([
       this.prisma.roleCatalog.findMany({
         where: { active: true },
         select: { key: true, category: true },
@@ -51,35 +74,34 @@ export class RolesService {
       }),
     ]);
 
-    const entityKeys = new Set(
-      catalog.filter((c) => c.category === 'entity').map((c) => c.key),
-    );
-    const currentKeys = current.map((r) => r.role);
+    const activeKeys = new Set(allCatalog.map((r) => r.key));
+    const currentRole =
+      currentRows.map((r) => r.role).find((k) => activeKeys.has(k)) ?? null;
+    const currentCategory = currentRole
+      ? allCatalog.find((c) => c.key === currentRole)?.category ?? null
+      : null;
 
-    // Lock rule: once you hold any entity role, roles are frozen forever.
-    // Personal -> entity transition is allowed one time; after that no change.
-    if (currentKeys.some((k) => entityKeys.has(k))) {
+    if (currentCategory === 'entity') {
       throw new ConflictException(
-        'Entity roles cannot be changed. Contact support if this is wrong.',
+        'Entity account type is locked. Contact support if this is wrong.',
       );
     }
 
-    const validKeys = new Set(catalog.map((c) => c.key));
-    const invalid = newRoles.filter((k) => !validKeys.has(k));
-    if (invalid.length > 0) {
-      throw new BadRequestException(
-        `Invalid role(s): ${invalid.join(', ')}`,
-      );
+    const newEntry = allCatalog.find((c) => c.key === newRole);
+    if (!newEntry) {
+      throw new BadRequestException(`Invalid role: ${newRole}`);
     }
 
-    const unique = Array.from(new Set(newRoles));
+    if (currentCategory && newEntry.category !== currentCategory) {
+      throw new ConflictException(
+        `Cannot switch from ${currentCategory} to ${newEntry.category} account type. ` +
+          'Account type is decided at signup and cannot be changed.',
+      );
+    }
 
     await this.prisma.$transaction([
       this.prisma.userRole.deleteMany({ where: { userId } }),
-      this.prisma.userRole.createMany({
-        data: unique.map((role) => ({ userId, role })),
-        skipDuplicates: true,
-      }),
+      this.prisma.userRole.create({ data: { userId, role: newRole } }),
     ]);
 
     return this.getForUser(userId);

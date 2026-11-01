@@ -5,15 +5,15 @@ import {
   Patch,
   UseGuards,
 } from '@nestjs/common';
-import { ArrayMinSize, IsArray, IsString } from 'class-validator';
+import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import { CurrentUser, JwtAuthGuard } from '@telink/core';
 import { RolesService } from './roles.service';
 
-class SetRolesDto {
-  @IsArray()
-  @ArrayMinSize(1)
-  @IsString({ each: true })
-  roles!: string[];
+class SetRoleDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(40)
+  role!: string;
 }
 
 @Controller('profile/roles')
@@ -27,10 +27,7 @@ export class RolesController {
   }
 
   @Patch()
-  set(
-    @CurrentUser() user: { sub: string },
-    @Body() dto: SetRolesDto,
-  ) {
-    return this.roles.setForUser(user.sub, dto.roles);
+  set(@CurrentUser() user: { sub: string }, @Body() dto: SetRoleDto) {
+    return this.roles.setForUser(user.sub, dto.role);
   }
 }

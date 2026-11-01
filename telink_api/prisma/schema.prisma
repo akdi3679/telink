@@ -89,6 +89,8 @@ model Profile {
   supportNeeds  String[] @default([]) @map("support_needs")
   supportOffers String[] @default([]) @map("support_offers")
 
+  availabilityStatus String? @map("availability_status")
+
   @@map("profiles")
 }
 

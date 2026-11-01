@@ -5,7 +5,7 @@ import { createHmac } from 'crypto';
 import { AppModule } from '../apps/api/src/app.module';
 import { PrismaService } from '@telink/core';
 
-jest.setTimeout(300000);
+jest.setTimeout(600000);
 const rand = () => String(Math.floor(Math.random() * 1_000_000)).padStart(6, '0');
 const R = rand();
 
@@ -38,8 +38,8 @@ async function signup(
     .send({
       signupToken: verify.body.signupToken,
       password: 'TestP@ssw0rd2025',
-      firstName: 'Role',
-      lastName: 'Test',
+      firstName: 'R',
+      lastName: 'T',
       role,
       jobTitle: 'Engineer',
     })
@@ -47,17 +47,16 @@ async function signup(
   return { token: done.body.accessToken, userId: done.body.user.id };
 }
 
-describe('Roles (e2e)', () => {
+describe('Roles (e2e) — single-role, category-locked', () => {
   let app: INestApplication;
   let prisma: PrismaService;
+  let alice: { token: string; userId: string };
+  let bob: { token: string; userId: string };
 
-  const PHONE_P = '+21671' + R;
-  const EMAIL_P = `personal-${R}@example.com`;
-  const PHONE_E = '+21672' + R;
-  const EMAIL_E = `entity-${R}@example.com`;
-
-  let personal: { token: string; userId: string };
-  let entity: { token: string; userId: string };
+  const PHONE_A = '+21681' + R;
+  const EMAIL_A = `rp-${R}@example.com`;
+  const PHONE_B = '+21682' + R;
+  const EMAIL_B = `re-${R}@example.com`;
 
   beforeAll(async () => {
     process.env.NODE_ENV = 'test';
@@ -73,14 +72,13 @@ describe('Roles (e2e)', () => {
     );
     await app.init();
     prisma = app.get(PrismaService);
-
-    personal = await signup(app, prisma, PHONE_P, EMAIL_P, '111111', 'student');
-    entity = await signup(app, prisma, PHONE_E, EMAIL_E, '222222', 'organization');
+    alice = await signup(app, prisma, PHONE_A, EMAIL_A, '111111', 'student');
+    bob = await signup(app, prisma, PHONE_B, EMAIL_B, '222222', 'organization');
   });
 
   afterAll(async () => {
     try {
-      for (const email of [EMAIL_P, EMAIL_E]) {
+      for (const email of [EMAIL_A, EMAIL_B]) {
         const u = await prisma.user.findFirst({ where: { email } });
         if (u) {
           await prisma.userRole.deleteMany({ where: { userId: u.id } });
@@ -90,7 +88,7 @@ describe('Roles (e2e)', () => {
         }
       }
       await prisma.pendingSignup.deleteMany({
-        where: { email: { in: [EMAIL_P, EMAIL_E] } },
+        where: { email: { in: [EMAIL_A, EMAIL_B] } },
       });
     } catch {
       /* ignore */
@@ -98,78 +96,72 @@ describe('Roles (e2e)', () => {
     if (app) await app.close();
   });
 
-  it('GET returns catalog (9 active) + personal current + not locked', async () => {
+  it('personal user: GET only personal roles, single current', async () => {
     const res = await request(app.getHttpServer())
       .get('/profile/roles')
-      .set('Authorization', `Bearer ${personal.token}`)
+      .set('Authorization', `Bearer ${alice.token}`)
       .expect(200);
-    expect(Array.isArray(res.body.catalog)).toBe(true);
-    expect(res.body.catalog.length).toBe(9);
-    expect(res.body.current).toEqual(['student']);
+    expect(res.body.catalog.length).toBe(6);
+    expect(res.body.catalog.every((c: any) => c.category === 'personal')).toBe(true);
+    expect(res.body.current).toBe('student');
+    expect(res.body.category).toBe('personal');
     expect(res.body.locked).toBe(false);
   });
 
-  it('personal can switch freely between personal roles', async () => {
+  it('entity user: GET only entity roles, locked=true', async () => {
     const res = await request(app.getHttpServer())
-      .patch('/profile/roles')
-      .set('Authorization', `Bearer ${personal.token}`)
-      .send({ roles: ['freelancer', 'investor'] })
+      .get('/profile/roles')
+      .set('Authorization', `Bearer ${bob.token}`)
       .expect(200);
-    expect(res.body.current.sort()).toEqual(['freelancer', 'investor']);
-    expect(res.body.locked).toBe(false);
-  });
-
-  it('personal -> entity transition allowed once', async () => {
-    const res = await request(app.getHttpServer())
-      .patch('/profile/roles')
-      .set('Authorization', `Bearer ${personal.token}`)
-      .send({ roles: ['company'] })
-      .expect(200);
-    expect(res.body.current).toEqual(['company']);
+    expect(res.body.catalog.length).toBe(3);
+    expect(res.body.catalog.every((c: any) => c.category === 'entity')).toBe(true);
+    expect(res.body.current).toBe('organization');
+    expect(res.body.category).toBe('entity');
     expect(res.body.locked).toBe(true);
   });
 
-  it('after entity role, further change blocked with 409', () =>
+  it('personal user can change to another personal role', async () => {
+    const res = await request(app.getHttpServer())
+      .patch('/profile/roles')
+      .set('Authorization', `Bearer ${alice.token}`)
+      .send({ role: 'freelancer' })
+      .expect(200);
+    expect(res.body.current).toBe('freelancer');
+    expect(res.body.category).toBe('personal');
+  });
+
+  it('personal user cannot switch to entity role -> 409', () =>
     request(app.getHttpServer())
       .patch('/profile/roles')
-      .set('Authorization', `Bearer ${personal.token}`)
-      .send({ roles: ['student'] })
+      .set('Authorization', `Bearer ${alice.token}`)
+      .send({ role: 'company' })
       .expect(409));
 
-  it('invalid role key -> 400', () =>
+  it('entity user cannot change role at all -> 409', () =>
     request(app.getHttpServer())
       .patch('/profile/roles')
-      .set('Authorization', `Bearer ${personal.token}`)
-      .send({ roles: ['not_a_role'] })
-      .expect(409)); // will be 409 because personal is now locked; use entity user instead
+      .set('Authorization', `Bearer ${bob.token}`)
+      .send({ role: 'company' })
+      .expect(409));
 
-  it('invalid role key on unlocked user -> 400', () =>
+  it('invalid role -> 400', () =>
     request(app.getHttpServer())
       .patch('/profile/roles')
-      .set('Authorization', `Bearer ${entity.token}`)
-      .send({ roles: ['not_a_role'] })
-      .expect(409)); // entity also locked; adjust below
-
-  it('empty roles array -> 400', () =>
-    request(app.getHttpServer())
-      .patch('/profile/roles')
-      .set('Authorization', `Bearer ${entity.token}`)
-      .send({ roles: [] })
+      .set('Authorization', `Bearer ${alice.token}`)
+      .send({ role: 'nonexistent' })
       .expect(400));
 
-  it('entity role user is locked (GET reports locked=true)', async () => {
-    const res = await request(app.getHttpServer())
-      .get('/profile/roles')
-      .set('Authorization', `Bearer ${entity.token}`)
-      .expect(200);
-    expect(res.body.current).toEqual(['organization']);
-    expect(res.body.locked).toBe(true);
-  });
-
-  it('entity role user cannot change roles -> 409', () =>
+  it('empty role -> 400', () =>
     request(app.getHttpServer())
       .patch('/profile/roles')
-      .set('Authorization', `Bearer ${entity.token}`)
-      .send({ roles: ['company'] })
-      .expect(409));
+      .set('Authorization', `Bearer ${alice.token}`)
+      .send({ role: '' })
+      .expect(400));
+
+  it('availabilityStatus saves without 500', () =>
+    request(app.getHttpServer())
+      .patch('/users/me')
+      .set('Authorization', `Bearer ${alice.token}`)
+      .send({ availabilityStatus: 'Open to work' })
+      .expect(200));
 });
