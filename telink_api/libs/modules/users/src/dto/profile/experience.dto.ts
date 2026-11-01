@@ -1,10 +1,13 @@
 import {
   IsBoolean,
   IsDateString,
+  IsInt,
   IsOptional,
   IsString,
   Length,
+  Max,
   MaxLength,
+  Min,
 } from 'class-validator';
 
 export class CreateExperienceDto {
@@ -37,6 +40,17 @@ export class CreateExperienceDto {
   @IsOptional()
   @IsBoolean()
   currentlyWorking?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  companyWebsite?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(168)
+  hoursPerWeek?: number;
 
   @IsOptional()
   @IsString()
@@ -76,6 +90,17 @@ export class UpdateExperienceDto {
   @IsOptional()
   @IsBoolean()
   currentlyWorking?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  companyWebsite?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(168)
+  hoursPerWeek?: number;
 
   @IsOptional()
   @IsString()
