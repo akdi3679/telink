@@ -144,7 +144,7 @@ class ProfileHeader extends StatelessWidget {
                       ],
                     )
                   else
-                    _NetworkActionButton(userId: u.id),
+                    _NetworkActionButton(userId: u.id, profile: p),
                 ],
               ),
               if (username != null && username.isNotEmpty)
@@ -194,6 +194,27 @@ class ProfileHeader extends StatelessWidget {
                       ),
                     ),
                   ],
+                ),
+              ],
+              if (((p?.supportNeeds ?? const []).isNotEmpty) || ((p?.supportOffers ?? const []).isNotEmpty)) ...[
+                const SizedBox(height: 6),
+                InkWell(
+                  onTap: () => _showSupportSheet(context, p!),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.volunteer_activism_outlined, size: 14),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Open to support',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.w500,
+                          decoration: TextDecoration.underline,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
               const SizedBox(height: 8),
@@ -408,7 +429,8 @@ class _NetworkCounts extends ConsumerWidget {
 
 class _NetworkActionButton extends ConsumerWidget {
   final String userId;
-  const _NetworkActionButton({required this.userId});
+  final dynamic profile;
+  const _NetworkActionButton({required this.userId, this.profile});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -427,6 +449,9 @@ class _NetworkActionButton extends ConsumerWidget {
           case 'friend_req': await repo.requestFriend(userId); break;
           case 'friend_acc': await repo.acceptFriend(userId); break;
           case 'friend_off': await repo.removeFriend(userId); break;
+          case 'support':
+            if (context.mounted) _showSupportSheet(context, profile);
+            break;
         }
         ref.invalidate(networkStatusProvider(userId));
         ref.invalidate(networkCountsProvider(userId));
@@ -501,4 +526,88 @@ class _NetworkActionButton extends ConsumerWidget {
       ],
     );
   }
+}
+
+
+void _showSupportSheet(BuildContext context, dynamic profile) {
+  final needs = List<String>.from(profile.supportNeeds ?? const []);
+  final offers = List<String>.from(profile.supportOffers ?? const []);
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (_) => Padding(
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        top: 16,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.volunteer_activism_outlined),
+              const SizedBox(width: 8),
+              Text(
+                'Support',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (needs.isNotEmpty) ...[
+            Text('They need',
+                style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: needs
+                  .map((n) => Chip(label: Text(n)))
+                  .toList(),
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (offers.isNotEmpty) ...[
+            Text('They can offer',
+                style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: offers
+                  .map((n) => Chip(label: Text(n)))
+                  .toList(),
+            ),
+            const SizedBox(height: 16),
+          ],
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: () {
+                Navigator.of(context).pop();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Messaging coming soon'),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.send_outlined, size: 18),
+              label: const Text('Reach out'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Direct money transfer coming in a future update.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

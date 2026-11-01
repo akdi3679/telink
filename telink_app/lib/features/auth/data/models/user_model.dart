@@ -37,6 +37,8 @@ class Profile {
     final String? bannerUrl;
     final String? username;
     final String? availabilityStatus;
+    final List<String> supportNeeds;
+    final List<String> supportOffers;
     final List<String> languages;
     final List<String> categories;
 
@@ -65,6 +67,8 @@ class Profile {
       this.bannerUrl,
       this.username,
       this.availabilityStatus,
+      this.supportNeeds = const [],
+      this.supportOffers = const [],
       this.languages = const [],
       this.categories = const [],
       this.timeOfWeek,
@@ -92,6 +96,8 @@ class Profile {
           bannerUrl: j['bannerUrl'] as String?,
           username: j['username'] as String?,
           availabilityStatus: j['availabilityStatus'] as String?,
+          supportNeeds: ((j['supportNeeds'] as List?) ?? const []).cast<String>(),
+          supportOffers: ((j['supportOffers'] as List?) ?? const []).cast<String>(),
           languages: (j['languages'] as List?)?.cast<String>() ?? const [],
           categories: (j['categories'] as List?)?.cast<String>() ?? const [],
           timeOfWeek: (j['timeOfWeek'] as num?)?.toInt(),
@@ -121,6 +127,8 @@ class Profile {
           'bannerUrl': bannerUrl,
           'username': username,
           'availabilityStatus': availabilityStatus,
+          'supportNeeds': supportNeeds,
+          'supportOffers': supportOffers,
           'languages': languages,
           'categories': categories,
           'timeOfWeek': timeOfWeek,

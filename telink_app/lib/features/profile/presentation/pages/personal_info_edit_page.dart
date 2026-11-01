@@ -35,6 +35,8 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
   final _username = TextEditingController();
   final _nickname = TextEditingController();
   final _availabilityCtrl = TextEditingController();
+  final _supportNeedsCtrl = TextEditingController();
+  final _supportOffersCtrl = TextEditingController();
   Timer? _usernameDebounce;
   bool? _usernameAvailable;
   bool _usernameChecking = false;
@@ -78,6 +80,8 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
     _username.dispose();
     _nickname.dispose();
     _availabilityCtrl.dispose();
+    _supportNeedsCtrl.dispose();
+    _supportOffersCtrl.dispose();
     _usernameDebounce?.cancel();
     super.dispose();
   }
@@ -98,6 +102,8 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
     _dateOfBirth.text = p.dateOfBirth?.toString().split(' ').first ?? '';
     _sexe = (p.sexe == 'male' || p.sexe == 'female') ? p.sexe : null;
     _availabilityCtrl.text = p.availabilityStatus ?? '';
+    _supportNeedsCtrl.text = p.supportNeeds.join(', ');
+    _supportOffersCtrl.text = p.supportOffers.join(', ');
     _username.text = p.username ?? '';
     _nickname.text = data.associatedNames.isNotEmpty
         ? data.associatedNames.first.value
@@ -120,6 +126,8 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
 
   void _onUsernameChanged(String raw) {
     _availabilityCtrl.dispose();
+    _supportNeedsCtrl.dispose();
+    _supportOffersCtrl.dispose();
     _usernameDebounce?.cancel();
     final t = raw.trim().toLowerCase();
     if (t.isEmpty) {
@@ -257,6 +265,8 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
           'dateOfBirth': _dateOfBirth.text.trim(),
         if (_sexe != null) 'sexe': _sexe,
         'availabilityStatus': _availabilityCtrl.text.trim().isEmpty ? null : _availabilityCtrl.text.trim(),
+        'supportNeeds': _supportNeedsCtrl.text.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList(),
+        'supportOffers': _supportOffersCtrl.text.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList(),
         if (newUsername != originalUsername)
           'username': newUsername.isEmpty ? null : newUsername,
       };
@@ -455,6 +465,28 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
                 border: OutlineInputBorder(),
                 counterText: '',
                 helperText: 'Leave blank to hide',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _supportNeedsCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'I need support with',
+                hintText: 'e.g. tools, mentorship, funds (comma-separated)',
+                border: OutlineInputBorder(),
+                helperText: 'Free-form. Others can see and offer help.',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _supportOffersCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'I can offer',
+                hintText: 'e.g. free consultation, old laptop (comma-separated)',
+                border: OutlineInputBorder(),
+                helperText: 'Free-form. Others can request help.',
               ),
             ),
             const SizedBox(height: 12),
