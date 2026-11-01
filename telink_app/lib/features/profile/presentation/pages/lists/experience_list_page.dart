@@ -100,6 +100,20 @@ class _ExperienceEditor extends ConsumerWidget {
           maxLength: 80,
         ),
         FormFieldSpec(
+          key: 'companyWebsite',
+          label: 'Company website',
+          hint: 'https://...',
+          initialText: existing?.companyWebsite,
+          maxLength: 500,
+        ),
+        FormFieldSpec(
+          key: 'hoursPerWeek',
+          label: 'Hours per week',
+          hint: '0-168',
+          type: FormFieldType.number,
+          initialText: existing?.hoursPerWeek?.toString(),
+        ),
+        FormFieldSpec(
           key: 'startDate',
           label: 'Start date',
           type: FormFieldType.date,

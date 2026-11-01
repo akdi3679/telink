@@ -109,6 +109,12 @@ class _EducationEditor extends ConsumerWidget {
           initialText: _iso(existing?.endDate),
         ),
         FormFieldSpec(
+          key: 'currentlyStudying',
+          label: 'I currently study here',
+          type: FormFieldType.toggle,
+          initialToggle: existing?.currentlyStudying ?? false,
+        ),
+        FormFieldSpec(
           key: 'description',
           label: 'Description',
           type: FormFieldType.multiline,
