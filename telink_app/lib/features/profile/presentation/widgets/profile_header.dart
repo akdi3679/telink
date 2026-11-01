@@ -134,13 +134,28 @@ class ProfileHeader extends StatelessWidget {
                               builder: (_) => const PersonalInfoPage(),
                             ),
                           );
+                        } else if (value == 'support' && p != null) {
+                          _showSupportSheet(context, p);
                         }
                       },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem<String>(
+                      itemBuilder: (_) => [
+                        const PopupMenuItem<String>(
                           value: 'edit',
                           child: Text('Edit profile'),
                         ),
+                        if (((p?.supportNeeds ?? const []).isNotEmpty) ||
+                            ((p?.supportOffers ?? const []).isNotEmpty))
+                          const PopupMenuItem<String>(
+                            value: 'support',
+                            child: Row(
+                              children: [
+                                Icon(Icons.volunteer_activism_outlined,
+                                    size: 18),
+                                SizedBox(width: 8),
+                                Text('Support'),
+                              ],
+                            ),
+                          ),
                       ],
                     )
                   else
@@ -196,27 +211,7 @@ class ProfileHeader extends StatelessWidget {
                   ],
                 ),
               ],
-              if (((p?.supportNeeds ?? const []).isNotEmpty) || ((p?.supportOffers ?? const []).isNotEmpty)) ...[
-                const SizedBox(height: 6),
-                InkWell(
-                  onTap: () => _showSupportSheet(context, p!),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.volunteer_activism_outlined, size: 14),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Open to support',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.w500,
-                          decoration: TextDecoration.underline,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+
               const SizedBox(height: 8),
               Wrap(
                 spacing: 12,

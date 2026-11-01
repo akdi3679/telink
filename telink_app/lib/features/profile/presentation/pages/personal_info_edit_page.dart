@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/roles_repository.dart';
 import '../providers/profile_providers.dart';
 import '../stepup_actions.dart';
 
@@ -101,7 +102,11 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
     _address.text = p.address ?? '';
     _dateOfBirth.text = p.dateOfBirth?.toString().split(' ').first ?? '';
     _sexe = (p.sexe == 'male' || p.sexe == 'female') ? p.sexe : null;
-    _availabilityCtrl.text = p.availabilityStatus ?? '';
+    final avail = p.availabilityStatus ?? '';
+    _availabilityCtrl.text =
+        RegExp(r'^open to ', caseSensitive: false).hasMatch(avail)
+            ? avail.substring(8)
+            : avail;
     _supportNeedsCtrl.text = p.supportNeeds.join(', ');
     _supportOffersCtrl.text = p.supportOffers.join(', ');
     _username.text = p.username ?? '';
@@ -264,7 +269,9 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
         if (_dateOfBirth.text.trim().isNotEmpty)
           'dateOfBirth': _dateOfBirth.text.trim(),
         if (_sexe != null) 'sexe': _sexe,
-        'availabilityStatus': _availabilityCtrl.text.trim().isEmpty ? null : _availabilityCtrl.text.trim(),
+        'availabilityStatus': _availabilityCtrl.text.trim().isEmpty
+            ? null
+            : 'Open to ${_availabilityCtrl.text.trim()}',
         'supportNeeds': _supportNeedsCtrl.text.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList(),
         'supportOffers': _supportOffersCtrl.text.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList(),
         if (newUsername != originalUsername)
@@ -495,16 +502,40 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
               onChanged: (v) => setState(() => _sexe = v),
             ),
             const SizedBox(height: 12),
+            Text('Availability',
+                style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final preset in const [
+                  'Work',
+                  'Collaboration',
+                  'Study',
+                  'Hire',
+                  'Retired',
+                ])
+                  FilterChip(
+                    label: Text(preset),
+                    selected: _availabilityCtrl.text.trim() == preset,
+                    onSelected: (_) => setState(
+                        () => _availabilityCtrl.text = preset),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
             TextField(
               controller: _availabilityCtrl,
               maxLength: 80,
               decoration: const InputDecoration(
-                labelText: 'Availability',
-                hintText: 'e.g. Open to work, Open to collaborate, Retired',
+                prefixText: 'Open to ',
+                hintText: 'work / collaborate / study / hire / retired',
                 border: OutlineInputBorder(),
                 counterText: '',
-                helperText: 'Leave blank to hide',
+                helperText: 'Leave blank to hide. Tap a chip or type your own.',
               ),
+              onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -527,6 +558,112 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
                 border: OutlineInputBorder(),
                 helperText: 'Free-form. Others can request help.',
               ),
+            ),
+            const SizedBox(height: 12),
+            Text('Account type',
+                style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 4),
+            Text('Permanent — cannot be changed after signup.',
+                style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 6),
+            Consumer(
+              builder: (context, ref, _) {
+                final rolesAsync = ref.watch(rolesDataProvider);
+                return rolesAsync.when(
+                  loading: () => const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                  error: (e, _) => Text('Could not load account type: $e',
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.error)),
+                  data: (data) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (data.locked)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Card(
+                            color: Theme.of(context).colorScheme.errorContainer,
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.lock_outline,
+                                    size: 18,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onErrorContainer,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Entity account type is locked.',
+                                      style: TextStyle(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onErrorContainer,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ...data.catalog.map((r) => RadioListTile<String>(
+                            value: r.value,
+                            // ignore: deprecated_member_use
+                            groupValue: data.current,
+                            title: Text(r.label),
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            // ignore: deprecated_member_use
+                            onChanged: data.locked
+                                ? null
+                                : (v) async {
+                                    if (v == null || v == data.current) {
+                                      return;
+                                    }
+                                    try {
+                                      await ref
+                                          .read(rolesRepositoryProvider)
+                                          .set(v);
+                                      ref.invalidate(rolesDataProvider);
+                                      ref.invalidate(myProfileFullProvider);
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          const SnackBar(
+                                              content: Text(
+                                                  'Account type updated')),
+                                        );
+                                      }
+                                    } catch (e) {
+                                      String msg =
+                                          'Could not update account type';
+                                      if (e is DioException &&
+                                          e.response?.data is Map) {
+                                        final m = (e.response!.data
+                                            as Map)['message'];
+                                        if (m is String && m.isNotEmpty) {
+                                          msg = m;
+                                        }
+                                      }
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          SnackBar(content: Text(msg)),
+                                        );
+                                      }
+                                    }
+                                  },
+                          )),
+                    ],
+                  ),
+                );
+              },
             ),
             const SizedBox(height: 12),
             TextField(

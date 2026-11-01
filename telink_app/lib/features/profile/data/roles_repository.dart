@@ -6,12 +6,14 @@ import '../../auth/presentation/providers/auth_providers.dart';
 
 class RolesData {
   final List<RoleOption> catalog;
-  final List<String> current;
+  final String? current;
+  final String? category;
   final bool locked;
   const RolesData({
     required this.catalog,
-    required this.current,
-    required this.locked,
+    this.current,
+    this.category,
+    this.locked = false,
   });
 
   factory RolesData.fromJson(Map<String, dynamic> j) => RolesData(
@@ -25,7 +27,8 @@ class RolesData {
               );
             })
             .toList(),
-        current: ((j['current'] as List?) ?? []).cast<String>(),
+        current: j['current'] as String?,
+        category: j['category'] as String?,
         locked: (j['locked'] as bool?) ?? false,
       );
 }
@@ -39,12 +42,16 @@ class RolesRepository {
     return RolesData.fromJson((res.data as Map).cast<String, dynamic>());
   }
 
-  Future<RolesData> set(List<String> roles) async {
-    final res = await _dio.patch('/profile/roles', data: {'roles': roles});
+  Future<RolesData> set(String role) async {
+    final res = await _dio.patch('/profile/roles', data: {'role': role});
     return RolesData.fromJson((res.data as Map).cast<String, dynamic>());
   }
 }
 
 final rolesRepositoryProvider = Provider<RolesRepository>((ref) {
   return RolesRepository(ref.read(dioClientProvider).dio);
+});
+
+final rolesDataProvider = FutureProvider<RolesData>((ref) {
+  return ref.read(rolesRepositoryProvider).get();
 });
