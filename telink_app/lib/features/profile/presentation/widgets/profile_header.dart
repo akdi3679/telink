@@ -12,6 +12,8 @@ import '../../data/models/profile_lists.dart';
 import '../providers/profile_lists_providers.dart';
 import '../pages/personal_info_page.dart';
 import 'user_avatar.dart';
+import '../../data/network_repository.dart';
+import '../providers/network_providers.dart';
 
 class ProfileHeader extends StatelessWidget {
   final ProfileFull data;
@@ -140,7 +142,9 @@ class ProfileHeader extends StatelessWidget {
                           child: Text('Edit profile'),
                         ),
                       ],
-                    ),
+                    )
+                  else
+                    _NetworkActionButton(userId: u.id),
                 ],
               ),
               if (username != null && username.isNotEmpty)
@@ -204,12 +208,7 @@ class ProfileHeader extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 10),
-              Text(
-                '0 connections · 0 supporters',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
+              _NetworkCounts(userId: u.id, isMe: isMe),
               const _ServicesToggle(),
             ],
           ),
@@ -369,5 +368,137 @@ class _ServiceCard extends StatelessWidget {
       case 'paid': return Icons.payments_outlined;
       default: return Icons.work_outline;
     }
+  }
+}
+
+class _NetworkCounts extends ConsumerWidget {
+  final String userId;
+  final bool isMe;
+  const _NetworkCounts({required this.userId, required this.isMe});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(networkCountsProvider(userId));
+    final theme = Theme.of(context);
+    return async.when(
+      loading: () => Text(
+        '· · ·',
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+      error: (_, __) => const SizedBox.shrink(),
+      data: (c) {
+        final parts = <String>[
+          '${c.followers} ${c.followers == 1 ? 'follower' : 'followers'}',
+          '${c.connections} ${c.connections == 1 ? 'connection' : 'connections'}',
+          if (isMe && c.friends != null)
+            '${c.friends} ${c.friends == 1 ? 'friend' : 'friends'}',
+        ];
+        return Text(
+          parts.join(' · '),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _NetworkActionButton extends ConsumerWidget {
+  final String userId;
+  const _NetworkActionButton({required this.userId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(networkStatusProvider(userId));
+    final status = async.valueOrNull;
+
+    Future<void> act(String action) async {
+      try {
+        final repo = ref.read(networkRepositoryProvider);
+        switch (action) {
+          case 'follow_on': await repo.follow(userId); break;
+          case 'follow_off': await repo.unfollow(userId); break;
+          case 'connect_req': await repo.requestConnect(userId); break;
+          case 'connect_acc': await repo.acceptConnect(userId); break;
+          case 'connect_off': await repo.removeConnect(userId); break;
+          case 'friend_req': await repo.requestFriend(userId); break;
+          case 'friend_acc': await repo.acceptFriend(userId); break;
+          case 'friend_off': await repo.removeFriend(userId); break;
+        }
+        ref.invalidate(networkStatusProvider(userId));
+        ref.invalidate(networkCountsProvider(userId));
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Failed: $e')),
+          );
+        }
+      }
+    }
+
+    final followLabel = (status?.following ?? false) ? 'Unfollow' : 'Follow';
+    String connectLabel = 'Connect request';
+    String connectAction = 'connect_req';
+    bool connectEnabled = true;
+    if (status != null) {
+      switch (status.connectStatus) {
+        case 'connected':
+          connectLabel = 'Remove connection';
+          connectAction = 'connect_off';
+          break;
+        case 'pending_outgoing':
+          connectLabel = 'Connect (pending)';
+          connectEnabled = false;
+          break;
+        case 'pending_incoming':
+          connectLabel = 'Accept connection';
+          connectAction = 'connect_acc';
+          break;
+      }
+    }
+    String friendLabel = 'Friend request';
+    String friendAction = 'friend_req';
+    bool friendEnabled = true;
+    if (status != null) {
+      switch (status.friendStatus) {
+        case 'friends':
+          friendLabel = 'Remove friend';
+          friendAction = 'friend_off';
+          break;
+        case 'pending_outgoing':
+          friendLabel = 'Friend (pending)';
+          friendEnabled = false;
+          break;
+        case 'pending_incoming':
+          friendLabel = 'Accept friend';
+          friendAction = 'friend_acc';
+          break;
+      }
+    }
+
+    return PopupMenuButton<String>(
+      icon: const Icon(Icons.person_add_alt_1_outlined),
+      tooltip: 'Add',
+      onSelected: act,
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: (status?.following ?? false) ? 'follow_off' : 'follow_on',
+          child: Text(followLabel),
+        ),
+        PopupMenuItem(
+          value: connectAction,
+          enabled: connectEnabled,
+          child: Text(connectLabel),
+        ),
+        PopupMenuItem(
+          value: friendAction,
+          enabled: friendEnabled,
+          child: Text(friendLabel),
+        ),
+      ],
+    );
   }
 }
