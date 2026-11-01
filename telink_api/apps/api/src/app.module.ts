@@ -14,6 +14,7 @@ import {
 } from '@telink/core';
 import { AuthModule } from '@telink/modules/auth';
 import { UsersModule } from '@telink/modules/users';
+import { NetworkModule } from '@telink/modules/network';
 import { OidcModule } from '@telink/modules/oidc';
 
 import { HealthModule } from './health/health.module';
@@ -39,6 +40,7 @@ import { HealthModule } from './health/health.module';
 
     AuthModule,
     UsersModule,
+    NetworkModule,
     OidcModule,
 
     HealthModule,
