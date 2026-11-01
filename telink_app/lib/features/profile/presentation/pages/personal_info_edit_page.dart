@@ -375,6 +375,19 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            Row(
+              children: [
+                Icon(Icons.person_outline, size: 18,
+                    color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 6),
+                Text('Basic information',
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700)),
+              ],
+            ),
+            const SizedBox(height: 8),
             TextField(
               controller: _firstName,
               decoration: const InputDecoration(
@@ -426,6 +439,19 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
               onChanged: _onUsernameChanged,
             ),
             const SizedBox(height: 12),
+            Row(
+              children: [
+                Icon(Icons.info_outline, size: 18,
+                    color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 6),
+                Text('About you',
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700)),
+              ],
+            ),
+            const SizedBox(height: 8),
             TextField(
               controller: _headline,
               maxLength: 120,
@@ -443,6 +469,19 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
               ),
             ),
             const SizedBox(height: 12),
+            Row(
+              children: [
+                Icon(Icons.tune, size: 18,
+                    color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 6),
+                Text('Personal & support',
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700)),
+              ],
+            ),
+            const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               initialValue: _sexe,
               decoration: const InputDecoration(
@@ -499,6 +538,19 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
               ),
             ),
             const SizedBox(height: 12),
+            Row(
+              children: [
+                Icon(Icons.location_on_outlined, size: 18,
+                    color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 6),
+                Text('Location',
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700)),
+              ],
+            ),
+            const SizedBox(height: 8),
             TextField(
               controller: _city,
               decoration: const InputDecoration(

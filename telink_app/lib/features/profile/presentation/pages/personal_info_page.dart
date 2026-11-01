@@ -67,6 +67,8 @@ class _Body extends StatelessWidget {
         _row(Icons.wc_outlined, 'Sexe', _sexeLabel(p?.sexe)),
         if ((p?.username ?? '').isNotEmpty)
           _row(Icons.alternate_email, 'Username', '@${p!.username}'),
+        if ((p?.availabilityStatus ?? '').isNotEmpty)
+          _row(Icons.circle, 'Availability', p!.availabilityStatus!),
         _row(Icons.cake_outlined, 'Date of birth',
             p?.dateOfBirth?.toString().split(' ').first ?? '—'),
         if (data.associatedNames.isNotEmpty)
@@ -82,6 +84,37 @@ class _Body extends StatelessWidget {
               style: Theme.of(context).textTheme.bodyMedium,
             ),
           ),
+        ],
+        if ((p?.supportNeeds ?? const []).isNotEmpty ||
+            (p?.supportOffers ?? const []).isNotEmpty) ...[
+          const SizedBox(height: 16),
+          const _Header('Support'),
+          if ((p?.supportNeeds ?? const []).isNotEmpty) ...[
+            Text('Needs',
+                style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: p!.supportNeeds
+                  .map((n) => Chip(label: Text(n)))
+                  .toList(),
+            ),
+            const SizedBox(height: 8),
+          ],
+          if ((p?.supportOffers ?? const []).isNotEmpty) ...[
+            Text('Offers',
+                style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: p!.supportOffers
+                  .map((n) => Chip(label: Text(n)))
+                  .toList(),
+            ),
+            const SizedBox(height: 8),
+          ],
         ],
         const _Header('Medical'),
         const Card(
