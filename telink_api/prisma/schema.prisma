@@ -86,6 +86,9 @@ model Profile {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   roles UserRole[]
 
+  supportNeeds  String[] @default([]) @map("support_needs")
+  supportOffers String[] @default([]) @map("support_offers")
+
   @@map("profiles")
 }
 

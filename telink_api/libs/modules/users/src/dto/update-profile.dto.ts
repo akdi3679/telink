@@ -120,6 +120,18 @@ export class UpdateProfileDto {
   categories?: string[];
 
   @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @MaxLength(100, { each: true })
+  supportNeeds?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @MaxLength(100, { each: true })
+  supportOffers?: string[];
+
+  @IsOptional()
   @IsInt()
   @Min(0)
   @Max(168)
