@@ -143,10 +143,8 @@ class ProfileHeader extends StatelessWidget {
                           value: 'edit',
                           child: Text('Edit profile'),
                         ),
-                        if (((p?.supportNeeds ?? const []).isNotEmpty) ||
-                            ((p?.supportOffers ?? const []).isNotEmpty))
-                          const PopupMenuItem<String>(
-                            value: 'support',
+                        const PopupMenuItem<String>(
+                          value: 'support',
                             child: Row(
                               children: [
                                 Icon(Icons.volunteer_activism_outlined,

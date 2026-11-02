@@ -17,6 +17,7 @@ class _SignupProfilePageState extends ConsumerState<SignupProfilePage> {
   final _lastName = TextEditingController();
   final _jobTitle = TextEditingController();
   String? _role;
+  bool _pro = false;
   bool _loading = false;
   String? _error;
 
@@ -117,13 +118,30 @@ class _SignupProfilePageState extends ConsumerState<SignupProfilePage> {
                 ),
               ),
               const SizedBox(height: 16),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: const Text(
+                    'Registering as an organization or company (pro)'),
+                value: _pro,
+                onChanged: (v) => setState(() {
+                  _pro = v ?? false;
+                  if (!_pro &&
+                      _role != null &&
+                      (_role == 'organization' ||
+                          _role == 'company' ||
+                          _role == 'government')) {
+                    _role = null;
+                  }
+                }),
+              ),
               DropdownButtonFormField<String>(
                 initialValue: _role,
                 decoration: const InputDecoration(
                   labelText: 'Role',
                   border: OutlineInputBorder(),
                 ),
-                items: kRoles
+                items: (_pro ? kRoles : kRoles.where((r) => r.category == 'personal'))
                     .map((r) => DropdownMenuItem(
                           value: r.value,
                           child: Text(r.label),

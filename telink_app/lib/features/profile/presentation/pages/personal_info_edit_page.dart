@@ -271,7 +271,9 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
         if (_sexe != null) 'sexe': _sexe,
         'availabilityStatus': _availabilityCtrl.text.trim().isEmpty
             ? null
-            : 'Open to ${_availabilityCtrl.text.trim()}',
+            : (_availabilityCtrl.text.trim() == 'Retired'
+                ? 'Retired'
+                : 'Open to ${_availabilityCtrl.text.trim()}'),
         'supportNeeds': _supportNeedsCtrl.text.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList(),
         'supportOffers': _supportOffersCtrl.text.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList(),
         if (newUsername != originalUsername)
@@ -514,6 +516,7 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
                   'Collaboration',
                   'Study',
                   'Hire',
+                  'Investissement',
                   'Retired',
                 ])
                   FilterChip(
@@ -528,10 +531,10 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
             TextField(
               controller: _availabilityCtrl,
               maxLength: 80,
-              decoration: const InputDecoration(
-                prefixText: 'Open to ',
+              decoration: InputDecoration(
+                prefixText: _availabilityCtrl.text.trim() == 'Retired' ? null : 'Open to ',
                 hintText: 'work / collaborate / study / hire / retired',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
                 counterText: '',
                 helperText: 'Leave blank to hide. Tap a chip or type your own.',
               ),
