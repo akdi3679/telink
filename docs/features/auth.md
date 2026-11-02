@@ -783,10 +783,10 @@ app running.
 
 ### Constants vs env vars
 
-LOCKOUT_MAX_ATTEMPTS and LOCKOUT_WINDOW_SEC are true constants — read
+LOCKOUT_MAX_ATTEMPTS and LOCKOUT_WINDOW_SEC are true constants â€” read
 at module load, no env override.
 
-LOCKOUT_DURATION_SEC is environment-dependent — read at call time so
+LOCKOUT_DURATION_SEC is environment-dependent â€” read at call time so
 tests can shorten it.
 
 ### How to modify
@@ -964,10 +964,10 @@ into the server package. If you upgrade to v13, change the imports.
 A diagnostic page at /debug/webauthn confirms the browser exposes
 WebAuthn. Result on SRWare Iron (Chromium fork), Windows 10:
 
-    Secure context (HTTPS or localhost)     -> ✅
-    PublicKeyCredential API                 -> ✅
-    navigator.credentials API               -> ✅
-    Device has platform authenticator       -> ❌
+    Secure context (HTTPS or localhost)     -> âœ…
+    PublicKeyCredential API                 -> âœ…
+    navigator.credentials API               -> âœ…
+    Device has platform authenticator       -> âŒ
 
 Verdict: the browser supports WebAuthn. The dev machine has no
 platform authenticator configured (Windows Hello not set up, no
@@ -1810,14 +1810,16 @@ envelope encryption (AWS KMS or HashiCorp Vault) - see Phase 16.
 
 ## 11. Changelog
 
-- **2026-10-11** — Delete-account step-up enforcement. `DELETE /auth/account` now uses `StepUpGuard` + `@RequireStepUp()`; requires an elevated session. Mobile `delete_account_page.dart` calls `requireStepUp()` before the destructive dialog. Fixed stale Riverpod cache: `requireStepUp` now calls `ref.invalidate(stepUpStatusProvider)` before reading, so a previous session's elevated state can't leak into a new one. Verified end-to-end on web and phone.
+- **2026-11-02** — Session 3d: Mobile DPoP (real). Replaces `dpop_client_stub.dart` (always returned null) with a real ES256 client. Uses pointycastle for raw R||S signing and flutter_secure_storage for the private scalar. `DioClient` now registers the public JWK via `POST /auth/dpop/register` once per access token, then signs every non-exempt request. `DPOP_ENFORCED=true` is now safe for mobile. Tests: `test/dpop_client_io_test.dart` (3). No backend changes.
+
+- **2026-10-11** â€” Delete-account step-up enforcement. `DELETE /auth/account` now uses `StepUpGuard` + `@RequireStepUp()`; requires an elevated session. Mobile `delete_account_page.dart` calls `requireStepUp()` before the destructive dialog. Fixed stale Riverpod cache: `requireStepUp` now calls `ref.invalidate(stepUpStatusProvider)` before reading, so a previous session's elevated state can't leak into a new one. Verified end-to-end on web and phone.
 - **2026-10-09** - Session 5c final polish: splash screen eliminates welcome-flash on cold start. Session restore retries transient failures up to 3x. Passkey error messages mapped to friendly text. Passkey login hint added. Login activity log page and backup passkey banner shipped earlier in the session.
 - **2026-10-08** - Session 5b complete: Bio Verification page with real (device biometric + security questions) and mock (hand palmprint, face liveness, vein mode, iris) cards. Custom security questions allowed. Partial re-enrollment: change one slot without re-filling all. Elevated TTL raised to 15 min. Step-up prompts on recovery codes and passkey add/delete. Coming-soon bottom sheets reference MEMORY_BIOMETRICS.md. 64/64 backend e2e pass.
 - **2026-10-08** - Session 5b polish: custom security questions allowed, change-lock requires step-up when already enrolled, client-side step-up prompts on recovery generate and passkey add/delete. Bio Verification page, security overview, coming-soon cards for hand/face/vein/iris. Backend step-up e2e tests: 64/64 pass.
 - **2026-10-08** - Session 5b: Mobile step-up UI. Bio Verification page with real (device biometric + security questions) and mock (hand palmprint, face liveness, vein mode, iris) cards. Security questions enroll + verify screens. Security overview dashboard. Step-up dialog triggered before high-risk actions. Coming-soon bottom sheets reference MEMORY_BIOMETRICS.md. All info-level lint warnings cleaned.
 - **2026-10-08** - Session 4b: Recovery codes UI + forgot password flow + logout confirmation. Profile -> Security -> Recovery codes page. Two-step reset flow from login screen. Logout now asks for confirmation. Full recovery lifecycle works end-to-end on web.
 - **2026-10-08** - Session 4a: Account recovery backend. 10 one-time codes per user, hashed with Argon2id, two-step reset flow with 10-minute reset token. All sessions revoked on successful recovery. New RecoveryCode model and 4 endpoints (/generate, /status, /verify, /complete). Rate limited to 5 attempts/hour per email. Recovery emails sent on generate and complete. 8 new e2e tests. 55/55 e2e pass. Test env overrides added via test/setup-env.ts.
-- **2026-10-08** - Session 3c: Auto-refresh on 401. Dio interceptor detects expired access tokens, calls /auth/refresh, re-signs DPoP, retries the original request. Concurrent 401s coalesce into a single refresh. Tokens are only cleared on genuine 401/403, not on cancel/offline/5xx. Verified: 2 parallel requests → 1 refresh → both retry → 200.
+- **2026-10-08** - Session 3c: Auto-refresh on 401. Dio interceptor detects expired access tokens, calls /auth/refresh, re-signs DPoP, retries the original request. Concurrent 401s coalesce into a single refresh. Tokens are only cleared on genuine 401/403, not on cancel/offline/5xx. Verified: 2 parallel requests â†’ 1 refresh â†’ both retry â†’ 200.
 - **2026-10-07 (night)** - Session 3b: DPoP client. Browser generates ECDSA P-256 key, stores in IndexedDB as non-extractable, signs every request via Dio interceptor. Verified: with DPOP_ENFORCED=true, the browser works normally and PowerShell gets 401 "DPoP proof required". This is RFC 9449 proof-of-possession. Known gap: no automatic token refresh on 401.
 - **2026-10-07 (evening)** - Session 3a: DPoP backend. Proof-of-possession verification (RFC 9449, ES256). New DpopService, DpopController, JwtAuthGuard enforcement. Session gained dpopPublicKeyJwk. Redis jti replay prevention. DPOP_ENFORCED=false by default. 9 new e2e tests. 46/46 e2e pass.
 - **2026-10-07 (day)** - Session 2: IP-based geolocation. Server resolves client location from IP using DB-IP Lite (self-hosted MaxMind format). Client-supplied x-geo-lat/lng headers are now ignored. Impossible-travel detection is now spoof-resistant. New GeoService. 21/21 unit, 37/37 e2e pass.
@@ -1840,7 +1842,7 @@ envelope encryption (AWS KMS or HashiCorp Vault) - see Phase 16.
 - **2026-10-04** - Email+password rework complete. Phone + email + password signup. 10/10 unit, 10/10 e2e.
 - **2026-10-03** - Initial auth (phone OTP) replaced with new schema.
 
-## 12. Recent additions (2026-10-11 → 2026-10-18)
+## 12. Recent additions (2026-10-11 â†’ 2026-10-18)
 
 These additions support the Profile feature (see `docs/features/profile.md`).
 
@@ -1854,8 +1856,8 @@ These additions support the Profile feature (see `docs/features/profile.md`).
 
 **Guard behavior:**
 
-- `@AllowSignupScope()` absent → signup-scoped tokens rejected with 401 "Wrong token type"
-- `@AllowSignupScope()` present → signup-scoped tokens accepted
+- `@AllowSignupScope()` absent â†’ signup-scoped tokens rejected with 401 "Wrong token type"
+- `@AllowSignupScope()` present â†’ signup-scoped tokens accepted
 - Signup-scoped tokens bypass the DPoP check (they have no session to bind a key to)
 - Admin/owner checks still apply normally
 
@@ -1863,12 +1865,12 @@ These additions support the Profile feature (see `docs/features/profile.md`).
 
 ### 12.2 `sexe` and `medicalVisibility` stripping
 
-**Where:** `libs/modules/users/src/users.service.ts` — `getPublic()` method.
+**Where:** `libs/modules/users/src/users.service.ts` â€” `getPublic()` method.
 
 When `GET /users/:id` is called by a non-owner, the response's `profile` object strips:
 
-- `sexe` — private, never exposed publicly (see profile §3)
-- `medicalVisibility` — internal, never exposed
+- `sexe` â€” private, never exposed publicly (see profile Â§3)
+- `medicalVisibility` â€” internal, never exposed
 
 This is a **destructure-and-drop** in the projection, applied unconditionally before the `UserPrivacyPrefs` filter:
 
@@ -1879,45 +1881,45 @@ Where: libs/modules/users/src/dto/update-profile.dto.ts
 
 jobTitle is now part of UpdateProfileDto (@MaxLength(120), optional). Added in P3-S5 when Profile.jobTitle needed to be editable from the mobile edit page.
 
-A duplicate jobTitle entry was also removed in a follow-up fix — the DTO now has exactly one jobTitle field.
+A duplicate jobTitle entry was also removed in a follow-up fix â€” the DTO now has exactly one jobTitle field.
 
 12.4 DTO optionality (PATCH semantics)
 Where: all libs/modules/users/src/dto/profile/*.dto.ts files.
 
 Every Update*Dto field is now @IsOptional(). Before this fix, UpdateHobbyDto, UpdateInterestDto, and UpdateAssociatedNameDto had non-optional fields, which broke partial updates (PATCH with only the changed field).
 
-12.5 Signup hardening — planned (Task D, not shipped)
+12.5 Signup hardening â€” planned (Task D, not shipped)
 Signup is good but not yet bank-level. Planned hardening slice (Task D):
 
 Item  Status
-Verify-email brute force protection ✅ Exists (5 attempts in SIGNUP_MAX_ATTEMPTS), verify behavior in e2e
-Account enumeration behavior  ⚠️ signupStart leaks existence via 409 "Phone already registered" / "Email already registered" — should return identical response, deliver code only if email not taken
-Disposable email blocklist  ❌ Not shipped
-Anti-automation proof-of-work ❌ Not shipped
-Stronger password rules ⚠️ Currently 8+ chars, letter + digit. Bank-grade should be 10+ chars + top-1000 common-password blocklist
-IP/phone country consistency check  ❌ Not shipped
-Signup resume behavior (not a bug): if a user starts signup but doesn't complete it, a second signup attempt with the same phone/email works normally. Until POST /auth/signup/complete succeeds, no User row exists — only a PendingSignup (10-minute TTL). Nothing to "resume" from.
+Verify-email brute force protection âœ… Exists (5 attempts in SIGNUP_MAX_ATTEMPTS), verify behavior in e2e
+Account enumeration behavior  âš ï¸ signupStart leaks existence via 409 "Phone already registered" / "Email already registered" â€” should return identical response, deliver code only if email not taken
+Disposable email blocklist  âŒ Not shipped
+Anti-automation proof-of-work âŒ Not shipped
+Stronger password rules âš ï¸ Currently 8+ chars, letter + digit. Bank-grade should be 10+ chars + top-1000 common-password blocklist
+IP/phone country consistency check  âŒ Not shipped
+Signup resume behavior (not a bug): if a user starts signup but doesn't complete it, a second signup attempt with the same phone/email works normally. Until POST /auth/signup/complete succeeds, no User row exists â€” only a PendingSignup (10-minute TTL). Nothing to "resume" from.
 
 
-13. Signup hardening (2026-10-18 → 2026-10-19)
-Signup is now the same tier as login. Closes the gap noted in §12.5.
+13. Signup hardening (2026-10-18 â†’ 2026-10-19)
+Signup is now the same tier as login. Closes the gap noted in Â§12.5.
 
 13.1 Shipped
 Item  Before  After
 Account enumeration 409 leaks existence Identical 201 {signupId} for every request (real or fake UUID)
-Disposable email blocklist  ❌ ✅ 70 domains (libs/modules/auth/src/security/disposable-emails.ts)
-Common password blocklist ❌ ✅ ~100 passwords, case-insensitive (common-passwords.ts)
+Disposable email blocklist  âŒ âœ… 70 domains (libs/modules/auth/src/security/disposable-emails.ts)
+Common password blocklist âŒ âœ… ~100 passwords, case-insensitive (common-passwords.ts)
 Password minimum  8 chars 10 chars, letter + digit
-Anti-automation ❌ ✅ 17-bit PoW challenge on /auth/signup/start
-IP/phone country audit  ❌ ✅ audit event only, never blocks
+Anti-automation âŒ âœ… 17-bit PoW challenge on /auth/signup/start
+IP/phone country audit  âŒ âœ… audit event only, never blocks
 13.2 Proof-of-work
-GET /auth/signup/challenge → { challengeId, challenge, difficulty }. Stored in Redis, TTL 5 min, single-use.
+GET /auth/signup/challenge â†’ { challengeId, challenge, difficulty }. Stored in Redis, TTL 5 min, single-use.
 
 /auth/signup/start accepts challengeId + solution when POW_ENFORCED=true.
 
 Verification: SHA-256(${challenge}:${solution}) must have difficulty leading zero bits. Deleted from Redis before verifying to prevent race.
 
-Client (Flutter): SignupPowService.fetchChallenge() → solve() (via compute() with sync fallback — Isolate.run fails silently on web). Best-effort: if fetch or solve fails, client proceeds without PoW and lets the backend accept (dev) or reject (prod).
+Client (Flutter): SignupPowService.fetchChallenge() â†’ solve() (via compute() with sync fallback â€” Isolate.run fails silently on web). Best-effort: if fetch or solve fails, client proceeds without PoW and lets the backend accept (dev) or reject (prod).
 
 POW_ENFORCED=false default in .env (dev). Set true in production.
 
@@ -1928,19 +1930,88 @@ Why: /profile/job-titles is needed during signup, before the user has a session.
 
 Behavior:
 
-Route marked @AllowSignupScope() → accepts scope=access and scope=signup
+Route marked @AllowSignupScope() â†’ accepts scope=access and scope=signup
 
-Unmarked route → signup tokens rejected (401 "Wrong token type")
+Unmarked route â†’ signup tokens rejected (401 "Wrong token type")
 
 Signup tokens bypass DPoP (no session to bind a key)
 
 Applied to: JobTitlesController only.
 
 13.4 Tests added
-test/signup-hardening.e2e-spec.ts (10 tests) — disposable email, enumeration, password rules
+test/signup-hardening.e2e-spec.ts (10 tests) â€” disposable email, enumeration, password rules
 
-test/signup-pow.e2e-spec.ts (6 tests) — challenge shape, enforcement toggle, valid/wrong/reused solution
+test/signup-pow.e2e-spec.ts (6 tests) â€” challenge shape, enforcement toggle, valid/wrong/reused solution
 
-test/auth.e2e-spec.ts — updated "taken phone → 201 + signupId (enumeration defense)"
+test/auth.e2e-spec.ts â€” updated "taken phone â†’ 201 + signupId (enumeration defense)"
 
-Unit auth.service.spec.ts — sets process.env.POW_ENFORCED = 'false' at module load so unit tests skip the challenge requirement
+Unit auth.service.spec.ts â€” sets process.env.POW_ENFORCED = 'false' at module load so unit tests skip the challenge requirement
+## 9.12 Mobile DPoP (real, not stub) - Session 3d
+
+> Implemented 2026-11-02. Replaces the null-returning `dpop_client_stub.dart`
+> with a real ES256 client on Android / iOS / desktop.
+
+### What it does
+
+Generates an ECDSA P-256 keypair on first use, stores the private scalar
+in `flutter_secure_storage` (Android Keystore / iOS Keychain at rest), and
+signs every authenticated API request with an RFC 9449 DPoP proof.
+
+### Files
+
+| File | Purpose |
+|---|---|
+| `telink_app/lib/core/security/dpop_client_io.dart` | Native impl (new) |
+| `telink_app/lib/core/security/dpop_client.dart` | Conditional export (adds `dart.library.io` branch) |
+| `telink_app/pubspec.yaml` | Adds `pointycastle: ^3.9.1` |
+| `telink_app/lib/core/network/dio_client.dart` | Registers key on first post-login request; signs all non-exempt requests |
+| `telink_app/test/dpop_client_io_test.dart` | Verifies proof shape + local signature |
+
+### Wire format
+
+Identical to `dpop_client_web.dart` and to the server contract in
+`libs/core/src/security/dpop.service.ts`:
+
+- header: `{typ: "dpop+jwt", alg: "ES256", jwk: {kty: "EC", crv: "P-256", x, y}}`
+- payload: `{htm, htu, iat (unix sec), jti (uuidv4), ath (base64url sha256 of token)}`
+- signature: raw R||S (64 bytes), base64url, JOSE ES256 format
+
+### Registration flow
+
+New in this slice: `DioClient._ensureDpopRegistered(token)` calls
+`POST /auth/dpop/register` once per access token before signing. On failure
+the token isn't cached and the next request retries. With `DPOP_ENFORCED=false`
+the server still skips verification, so the user isn't blocked.
+
+### Crypto library: pointycastle
+
+Chosen over `cryptography` because it produces raw R||S signatures directly
+(JOSE ES256 format, no DER parsing) and supports RFC 6979 deterministic
+nonces via `HMac(SHA256Digest(), 64)`. Pure Dart - no platform channel.
+
+Trade-off vs hardware-bound keys: the 32-byte private scalar is decrypted
+into process memory during signing. Same trust model as the JWT itself.
+A future task could swap to a MethodChannel wrapper around Android Keystore
+/ iOS Secure Enclave with the same public API.
+
+### Security properties
+
+- **Key never leaves the device over the wire.** Only the public JWK is POSTed.
+- **Per-session binding.** JWK stored on `Session.dpopPublicKeyJwk`.
+  A stolen bearer token cannot sign a fresh proof.
+- **Replay protection.** `jti` + Redis `SET NX` (120s TTL), server-side.
+- **Tight age window.** Proofs rejected beyond 60s.
+- **Exempt paths mirror the server.** `/auth/dpop`, `/auth/signup`,
+  `/auth/login`, `/auth/refresh`, `/oidc/`. Everything else is signed.
+
+### Configuration
+
+Unchanged: `DPOP_ENFORCED=false` (default). Flip to `true` once a fresh
+mobile login shows `registered: true` from `/auth/dpop/status`.
+
+### Testing
+
+`flutter test test/dpop_client_io_test.dart` - 3 tests:
+- JWK shape (kty=EC, crv=P-256, x/y = 32 bytes each, no `d` field)
+- Full proof structure + local signature verification against embedded JWK
+- `jti` fresh per call
