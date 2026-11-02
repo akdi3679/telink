@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/roles_repository.dart';
 import '../providers/profile_providers.dart';
 import '../stepup_actions.dart';
 
@@ -121,8 +120,8 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
   String? _usernameHelper() {
     if (_usernameFormatError != null) return _usernameFormatError;
     if (_usernameChecking) return 'Checking...';
-    if (_usernameAvailable == true) return '✓ Available';
-    if (_usernameAvailable == false) return '✗ Not available';
+    if (_usernameAvailable == true) return 'Ã¢Å“â€œ Available';
+    if (_usernameAvailable == false) return 'Ã¢Å“â€” Not available';
     if (_username.text.trim().isEmpty) {
       return 'Optional. Leave blank to hide the @ handle.';
     }
@@ -282,7 +281,7 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
       await ref.read(profileRepositoryProvider).update(patch);
 
       // Nickname: saved as the first associated name. Only touches the
-      // backend when the value actually changed. Best-effort — a failure
+      // backend when the value actually changed. Best-effort Ã¢â‚¬â€ a failure
       // here doesn't block the rest of the save.
       final newNickname = _nickname.text.trim();
       if (newNickname != originalNickname) {
@@ -561,112 +560,6 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
                 border: OutlineInputBorder(),
                 helperText: 'Free-form. Others can request help.',
               ),
-            ),
-            const SizedBox(height: 12),
-            Text('Account type',
-                style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: 4),
-            Text('Permanent — cannot be changed after signup.',
-                style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 6),
-            Consumer(
-              builder: (context, ref, _) {
-                final rolesAsync = ref.watch(rolesDataProvider);
-                return rolesAsync.when(
-                  loading: () => const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Center(child: CircularProgressIndicator()),
-                  ),
-                  error: (e, _) => Text('Could not load account type: $e',
-                      style: TextStyle(
-                          color: Theme.of(context).colorScheme.error)),
-                  data: (data) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (data.locked)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Card(
-                            color: Theme.of(context).colorScheme.errorContainer,
-                            child: Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.lock_outline,
-                                    size: 18,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onErrorContainer,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      'Entity account type is locked.',
-                                      style: TextStyle(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onErrorContainer,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ...data.catalog.map((r) => RadioListTile<String>(
-                            value: r.value,
-                            // ignore: deprecated_member_use
-                            groupValue: data.current,
-                            title: Text(r.label),
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            // ignore: deprecated_member_use
-                            onChanged: data.locked
-                                ? null
-                                : (v) async {
-                                    if (v == null || v == data.current) {
-                                      return;
-                                    }
-                                    try {
-                                      await ref
-                                          .read(rolesRepositoryProvider)
-                                          .set(v);
-                                      ref.invalidate(rolesDataProvider);
-                                      ref.invalidate(myProfileFullProvider);
-                                      if (context.mounted) {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          const SnackBar(
-                                              content: Text(
-                                                  'Account type updated')),
-                                        );
-                                      }
-                                    } catch (e) {
-                                      String msg =
-                                          'Could not update account type';
-                                      if (e is DioException &&
-                                          e.response?.data is Map) {
-                                        final m = (e.response!.data
-                                            as Map)['message'];
-                                        if (m is String && m.isNotEmpty) {
-                                          msg = m;
-                                        }
-                                      }
-                                      if (context.mounted) {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          SnackBar(content: Text(msg)),
-                                        );
-                                      }
-                                    }
-                                  },
-                          )),
-                    ],
-                  ),
-                );
-              },
             ),
             const SizedBox(height: 12),
             TextField(
