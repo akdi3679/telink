@@ -78,6 +78,8 @@ class Experience {
   final String? companyWebsite;
   final String? description;
   final String? role;
+  final double? hourlyRate;
+  final String? currency;
   final bool isPrimary;
   const Experience({
     required this.id,
@@ -92,6 +94,8 @@ class Experience {
     this.companyWebsite,
     this.description,
     this.role,
+    this.hourlyRate,
+    this.currency,
     this.isPrimary = false,
   });
   factory Experience.fromJson(Map<String, dynamic> j) => Experience(
@@ -107,6 +111,8 @@ class Experience {
         companyWebsite: j['companyWebsite'] as String?,
         description: j['description'] as String?,
         role: j['role'] as String?,
+        hourlyRate: (j['hourlyRate'] as num?)?.toDouble(),
+        currency: j['currency'] as String?,
         isPrimary: (j['isPrimary'] as bool?) ?? false,
       );
 }
