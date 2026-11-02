@@ -22,6 +22,12 @@ describe('ProfileItemsService', () => {
         update: jest.fn(),
         delete: jest.fn(),
       },
+
+      userRole: {
+        findMany: jest.fn().mockResolvedValue([]),
+        deleteMany: jest.fn(),
+        create: jest.fn(),
+      },
       userExperience: {
         findMany: jest.fn(),
         findUnique: jest.fn(),

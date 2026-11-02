@@ -99,10 +99,23 @@ export class RolesService {
       );
     }
 
-    await this.prisma.$transaction([
+    const ops: any[] = [
       this.prisma.userRole.deleteMany({ where: { userId } }),
       this.prisma.userRole.create({ data: { userId, role: newRole } }),
-    ]);
+    ];
+    if (newRole === 'personal_use') {
+      ops.push(
+        this.prisma.userExperience.updateMany({
+          where: { userId },
+          data: { isPrimary: false },
+        }),
+        this.prisma.userEducation.updateMany({
+          where: { userId },
+          data: { isPrimary: false },
+        }),
+      );
+    }
+    await this.prisma.$transaction(ops);
 
     return this.getForUser(userId);
   }

@@ -1,6 +1,7 @@
 import {
   IsBoolean,
   IsDateString,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -56,6 +57,16 @@ export class CreateExperienceDto {
   @IsString()
   @MaxLength(2000)
   description?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsIn(['employee', 'freelancer', 'entrepreneur', 'investor'])
+  @MaxLength(40)
+  role?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isPrimary?: boolean;
 }
 
 export class UpdateExperienceDto {
@@ -106,4 +117,14 @@ export class UpdateExperienceDto {
   @IsString()
   @MaxLength(2000)
   description?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsIn(['employee', 'freelancer', 'entrepreneur', 'investor'])
+  @MaxLength(40)
+  role?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isPrimary?: boolean;
 }

@@ -382,6 +382,8 @@ model UserEducation {
   currentlyStudying Boolean @default(false) @map("currently_studying")
   displayOrder      Int     @default(0) @map("display_order")
 
+  isPrimary Boolean @default(false) @map("is_primary")
+
   @@map("user_education")
 }
 
@@ -405,6 +407,9 @@ model UserExperience {
   hoursPerWeek     Int?      @map("hours_per_week")
   companyWebsite   String?   @map("company_website")
   displayOrder     Int       @default(0) @map("display_order")
+
+  isPrimary Boolean @default(false) @map("is_primary")
+  role      String?  // employee | freelancer | entrepreneur | investor
 
   @@map("user_experience")
 }

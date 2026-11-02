@@ -321,6 +321,32 @@ export class AuthService {
       );
     })();
 
+    // Create primary Experience or Education entry based on signup role.
+    // personal_use / entity roles → no entry (user can add later via Current State).
+    try {
+      if (input.role === 'student') {
+        await this.prisma.userEducation.create({
+          data: { userId: user.id, school: '', isPrimary: true },
+        });
+      } else if (
+        ['employee', 'freelancer', 'entrepreneur', 'investor'].includes(
+          input.role,
+        )
+      ) {
+        await this.prisma.userExperience.create({
+          data: {
+            userId: user.id,
+            jobTitle: input.jobTitle.trim(),
+            companyName: '',
+            role: input.role,
+            isPrimary: true,
+          },
+        });
+      }
+    } catch {
+      // Non-fatal: user can add their entry manually via Current State
+    }
+
     await this.prisma.pendingSignup.delete({ where: { id: pending.id } });
 
     const tokens = await this.issueTokens(

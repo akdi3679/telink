@@ -42,6 +42,20 @@ export class ProfileItemsService {
     return row;
   }
 
+  private async assertNotEntity(userId: string): Promise<void> {
+    const roles = await this.prisma.userRole.findMany({
+      where: { userId },
+      select: { role: true },
+    });
+    const currentRole = roles.map((r) => r.role)[0];
+    const entityRoles = ['organization', 'company', 'government'];
+    if (currentRole && entityRoles.includes(currentRole)) {
+      throw new ForbiddenException(
+        'Entity accounts cannot add work or study entries.',
+      );
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // Skills
   // ---------------------------------------------------------------------------
@@ -78,17 +92,35 @@ export class ProfileItemsService {
     });
   }
 
-  createEducation(userId: string, dto: CreateEducationDto) {
+  async createEducation(userId: string, dto: CreateEducationDto) {
+    await this.assertNotEntity(userId);
     const data: Record<string, unknown> = { userId };
     for (const [k, v] of Object.entries(dto)) {
       if (v === undefined) continue;
       if (k === 'startDate' || k === 'endDate') data[k] = new Date(v as string);
       else data[k] = v;
     }
-    return this.prisma.userEducation.create({ data: data as never });
+    if (dto.isPrimary !== true) {
+      return this.prisma.userEducation.create({ data: data as never });
+    }
+    return this.prisma.$transaction(async (tx) => {
+      await tx.userExperience.updateMany({
+        where: { userId, isPrimary: true },
+        data: { isPrimary: false },
+      });
+      await tx.userEducation.updateMany({
+        where: { userId, isPrimary: true },
+        data: { isPrimary: false },
+      });
+      const created = await tx.userEducation.create({ data: data as never });
+      await tx.userRole.deleteMany({ where: { userId } });
+      await tx.userRole.create({ data: { userId, role: 'student' } });
+      return created;
+    });
   }
 
   async updateEducation(userId: string, id: string, dto: UpdateEducationDto) {
+    await this.assertNotEntity(userId);
     const row = await this.prisma.userEducation.findUnique({ where: { id } });
     await this.ownsRow(row, userId, 'Education');
     const data: Record<string, unknown> = {};
@@ -97,7 +129,23 @@ export class ProfileItemsService {
       if (k === 'startDate' || k === 'endDate') data[k] = new Date(v as string);
       else data[k] = v;
     }
-    return this.prisma.userEducation.update({ where: { id }, data: data as never });
+    if (dto.isPrimary !== true) {
+      return this.prisma.userEducation.update({ where: { id }, data: data as never });
+    }
+    return this.prisma.$transaction(async (tx) => {
+      await tx.userExperience.updateMany({
+        where: { userId, isPrimary: true },
+        data: { isPrimary: false },
+      });
+      await tx.userEducation.updateMany({
+        where: { userId, isPrimary: true, NOT: { id } },
+        data: { isPrimary: false },
+      });
+      const updated = await tx.userEducation.update({ where: { id }, data: data as never });
+      await tx.userRole.deleteMany({ where: { userId } });
+      await tx.userRole.create({ data: { userId, role: 'student' } });
+      return updated;
+    });
   }
 
   async deleteEducation(userId: string, id: string) {
@@ -116,17 +164,40 @@ export class ProfileItemsService {
     });
   }
 
-  createExperience(userId: string, dto: CreateExperienceDto) {
+  async createExperience(userId: string, dto: CreateExperienceDto) {
+    await this.assertNotEntity(userId);
     const data: Record<string, unknown> = { userId };
     for (const [k, v] of Object.entries(dto)) {
       if (v === undefined) continue;
       if (k === 'startDate' || k === 'endDate') data[k] = new Date(v as string);
       else data[k] = v;
     }
-    return this.prisma.userExperience.create({ data: data as never });
+    if (dto.isPrimary !== true) {
+      return this.prisma.userExperience.create({ data: data as never });
+    }
+    return this.prisma.$transaction(async (tx) => {
+      await tx.userExperience.updateMany({
+        where: { userId, isPrimary: true },
+        data: { isPrimary: false },
+      });
+      await tx.userEducation.updateMany({
+        where: { userId, isPrimary: true },
+        data: { isPrimary: false },
+      });
+      const created = await tx.userExperience.create({ data: data as never });
+      const newRole =
+        dto.role &&
+        ['employee', 'freelancer', 'entrepreneur', 'investor'].includes(dto.role)
+          ? dto.role
+          : 'employee';
+      await tx.userRole.deleteMany({ where: { userId } });
+      await tx.userRole.create({ data: { userId, role: newRole } });
+      return created;
+    });
   }
 
   async updateExperience(userId: string, id: string, dto: UpdateExperienceDto) {
+    await this.assertNotEntity(userId);
     const row = await this.prisma.userExperience.findUnique({ where: { id } });
     await this.ownsRow(row, userId, 'Experience');
     const data: Record<string, unknown> = {};
@@ -135,7 +206,31 @@ export class ProfileItemsService {
       if (k === 'startDate' || k === 'endDate') data[k] = new Date(v as string);
       else data[k] = v;
     }
-    return this.prisma.userExperience.update({ where: { id }, data: data as never });
+    if (dto.isPrimary !== true) {
+      return this.prisma.userExperience.update({ where: { id }, data: data as never });
+    }
+    return this.prisma.$transaction(async (tx) => {
+      await tx.userExperience.updateMany({
+        where: { userId, isPrimary: true, NOT: { id } },
+        data: { isPrimary: false },
+      });
+      await tx.userEducation.updateMany({
+        where: { userId, isPrimary: true },
+        data: { isPrimary: false },
+      });
+      const updated = await tx.userExperience.update({ where: { id }, data: data as never });
+      const rawRole = (dto.role ?? (row as { role?: string } | null)?.role) as
+        | string
+        | undefined;
+      const newRole =
+        rawRole &&
+        ['employee', 'freelancer', 'entrepreneur', 'investor'].includes(rawRole)
+          ? rawRole
+          : 'employee';
+      await tx.userRole.deleteMany({ where: { userId } });
+      await tx.userRole.create({ data: { userId, role: newRole } });
+      return updated;
+    });
   }
 
   async deleteExperience(userId: string, id: string) {
