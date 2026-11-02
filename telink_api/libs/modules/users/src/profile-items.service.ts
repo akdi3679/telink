@@ -197,7 +197,8 @@ export class ProfileItemsService {
   }
 
   async updateExperience(userId: string, id: string, dto: UpdateExperienceDto) {
-    await this.assertNotEntity(userId);
+    // Entity accounts are allowed to UPDATE their single primary Experience
+    // but not CREATE new ones (guard stays on createExperience).
     const row = await this.prisma.userExperience.findUnique({ where: { id } });
     await this.ownsRow(row, userId, 'Experience');
     const data: Record<string, unknown> = {};
@@ -219,16 +220,17 @@ export class ProfileItemsService {
         data: { isPrimary: false },
       });
       const updated = await tx.userExperience.update({ where: { id }, data: data as never });
+
+      // Sync UserRole ONLY for personal roles. Entity roles are locked and
+      // stay as-is (organization/company/government).
       const rawRole = (dto.role ?? (row as { role?: string } | null)?.role) as
         | string
         | undefined;
-      const newRole =
-        rawRole &&
-        ['employee', 'freelancer', 'entrepreneur', 'investor'].includes(rawRole)
-          ? rawRole
-          : 'employee';
-      await tx.userRole.deleteMany({ where: { userId } });
-      await tx.userRole.create({ data: { userId, role: newRole } });
+      const PERSONAL_ROLES = ['employee', 'freelancer', 'entrepreneur', 'investor'];
+      if (rawRole && PERSONAL_ROLES.includes(rawRole)) {
+        await tx.userRole.deleteMany({ where: { userId } });
+        await tx.userRole.create({ data: { userId, role: rawRole } });
+      }
       return updated;
     });
   }

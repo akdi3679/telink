@@ -342,6 +342,21 @@ export class AuthService {
             isPrimary: true,
           },
         });
+      } else if (
+        ['organization', 'company', 'government'].includes(input.role)
+      ) {
+        // Entity account: one primary WORK entry representing the entity.
+        // Personal role users get Experience/Education; entity users get only
+        // this single Experience. No secondaries, no Education allowed.
+        await this.prisma.userExperience.create({
+          data: {
+            userId: user.id,
+            jobTitle: '',
+            companyName: '',
+            role: input.role,
+            isPrimary: true,
+          },
+        });
       }
     } catch {
       // Non-fatal: user can add their entry manually via Current State

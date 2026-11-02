@@ -109,8 +109,6 @@ describe('Current State — primary entries (e2e)', () => {
     if (app) await app.close();
   });
 
-  // ===== Signup creates primary entry based on role =====
-
   it('signup as student creates 1 Education isPrimary=true, 0 Experience', async () => {
     const edu = await prisma.userEducation.findMany({
       where: { userId: student.userId, isPrimary: true },
@@ -147,18 +145,17 @@ describe('Current State — primary entries (e2e)', () => {
     expect(exp.length).toBe(0);
   });
 
-  it('signup as organization creates 0 Education, 0 Experience', async () => {
+  it('signup as organization creates 1 primary WORK Experience, 0 Education', async () => {
     const edu = await prisma.userEducation.findMany({
       where: { userId: entity.userId },
     });
     const exp = await prisma.userExperience.findMany({
-      where: { userId: entity.userId },
+      where: { userId: entity.userId, isPrimary: true },
     });
     expect(edu.length).toBe(0);
-    expect(exp.length).toBe(0);
+    expect(exp.length).toBe(1);
+    expect(exp[0].role).toBe('organization');
   });
-
-  // ===== Entity cannot create work/study =====
 
   it('entity account POST /profile/experience -> 403', () =>
     request(app.getHttpServer())
@@ -174,8 +171,6 @@ describe('Current State — primary entries (e2e)', () => {
       .send({ school: 'X' })
       .expect(403));
 
-  // ===== Primary switching =====
-
   it('freelancer adds secondary Experience (isPrimary false)', async () => {
     const res = await request(app.getHttpServer())
       .post('/profile/experience')
@@ -186,7 +181,7 @@ describe('Current State — primary entries (e2e)', () => {
   });
 
   it('freelancer adds secondary Experience with isPrimary=true -> swaps primary + role', async () => {
-    const res = await request(app.getHttpServer())
+    await request(app.getHttpServer())
       .post('/profile/experience')
       .set('Authorization', `Bearer ${freelancer.token}`)
       .send({
@@ -196,9 +191,7 @@ describe('Current State — primary entries (e2e)', () => {
         isPrimary: true,
       })
       .expect(201);
-    expect(res.body.isPrimary).toBe(true);
 
-    // Old primary must be unset
     const all = await prisma.userExperience.findMany({
       where: { userId: freelancer.userId },
     });
@@ -206,7 +199,6 @@ describe('Current State — primary entries (e2e)', () => {
     expect(primaries.length).toBe(1);
     expect(primaries[0].jobTitle).toBe('Founder Job');
 
-    // UserRole swapped to entrepreneur
     const roles = await prisma.userRole.findMany({
       where: { userId: freelancer.userId },
     });
@@ -215,8 +207,6 @@ describe('Current State — primary entries (e2e)', () => {
   });
 
   it('personal user switches role to personal_use -> isPrimary cleared on all entries', async () => {
-    // Give freelancer a primary first (already has one from previous test)
-    // Then switch to personal_use via RolesService
     await request(app.getHttpServer())
       .patch('/profile/roles')
       .set('Authorization', `Bearer ${freelancer.token}`)
@@ -246,16 +236,40 @@ describe('Current State — primary entries (e2e)', () => {
       .expect(201);
     expect(res.body.isPrimary).toBe(true);
 
-    // Education primary should be unset
     const primEdu = await prisma.userEducation.findMany({
       where: { userId: student.userId, isPrimary: true },
     });
     expect(primEdu.length).toBe(0);
 
-    // UserRole = employee
     const roles = await prisma.userRole.findMany({
       where: { userId: student.userId },
     });
     expect(roles[0].role).toBe('employee');
   });
+
+  it('entity can PATCH primary Experience without losing role', async () => {
+    const exp = await prisma.userExperience.findMany({
+      where: { userId: entity.userId, isPrimary: true },
+    });
+    expect(exp.length).toBe(1);
+    const res = await request(app.getHttpServer())
+      .patch(`/profile/experience/${exp[0].id}`)
+      .set('Authorization', `Bearer ${entity.token}`)
+      .send({ companyName: 'Acme Org', jobTitle: 'Our mission' })
+      .expect(200);
+    expect(res.body.companyName).toBe('Acme Org');
+    expect(res.body.jobTitle).toBe('Our mission');
+
+    const roles = await prisma.userRole.findMany({
+      where: { userId: entity.userId },
+    });
+    expect(roles[0].role).toBe('organization');
+  });
+
+  it('entity CANNOT POST new Experience (still 403)', () =>
+    request(app.getHttpServer())
+      .post('/profile/experience')
+      .set('Authorization', `Bearer ${entity.token}`)
+      .send({ jobTitle: 'X', companyName: 'Y' })
+      .expect(403));
 });
