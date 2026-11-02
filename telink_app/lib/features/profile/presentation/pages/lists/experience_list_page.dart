@@ -114,6 +114,19 @@ class _ExperienceEditor extends ConsumerWidget {
           initialText: existing?.hoursPerWeek?.toString(),
         ),
         FormFieldSpec(
+          key: 'role',
+          label: 'Role',
+          hint: 'employee / freelancer / entrepreneur / investor',
+          type: FormFieldType.dropdown,
+          initialText: existing?.role,
+          options: const [
+            'employee',
+            'freelancer',
+            'entrepreneur',
+            'investor',
+          ],
+        ),
+        FormFieldSpec(
           key: 'startDate',
           label: 'Start date',
           type: FormFieldType.date,

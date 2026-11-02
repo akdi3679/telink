@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/profile_full.dart';
+import '../../data/roles_repository.dart';
 import '../providers/profile_providers.dart';
 import '../widgets/horizontal_completion_bar.dart';
 import '../widgets/profile_floating_buttons.dart';
@@ -185,6 +186,7 @@ class _PersonalTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: 32),
       children: [
+        _CurrentStateSection(data: data),
         if ((data.profile?.bio ?? '').isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -550,5 +552,269 @@ IconData _iconForService(String type) {
     case 'volunteer': return Icons.volunteer_activism;
     case 'paid': return Icons.payments_outlined;
     default: return Icons.work_outline;
+  }
+}
+
+
+// =============================================================================
+// Current State — primary entry + account role + secondary entries
+// =============================================================================
+class _CurrentStateSection extends ConsumerWidget {
+  final ProfileFull data;
+  const _CurrentStateSection({required this.data});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final primaryExps = data.experiences.where((e) => e.isPrimary).toList();
+    final primaryEdus = data.education.where((e) => e.isPrimary).toList();
+    final primaryExp = primaryExps.isEmpty ? null : primaryExps.first;
+    final primaryEdu = primaryEdus.isEmpty ? null : primaryEdus.first;
+    final secondaryExps =
+        data.experiences.where((e) => !e.isPrimary).toList();
+    final secondaryEdus = data.education.where((e) => !e.isPrimary).toList();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Current state',
+              style: theme.textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          Consumer(
+            builder: (context, ref, _) {
+              final rolesAsync = ref.watch(rolesDataProvider);
+              return rolesAsync.when(
+                loading: () => const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: LinearProgressIndicator(minHeight: 2),
+                ),
+                error: (e, _) => Text('Could not load role: $e',
+                    style: TextStyle(color: theme.colorScheme.error)),
+                data: (roles) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _RolePicker(roles: roles),
+                    const SizedBox(height: 12),
+                    if (primaryExp != null)
+                      _EntryTile(
+                        icon: Icons.work_outline,
+                        title: primaryExp.jobTitle.trim().isEmpty
+                            ? 'Current job (tap to fill)'
+                            : primaryExp.jobTitle,
+                        subtitle: primaryExp.companyName.trim().isEmpty
+                            ? null
+                            : primaryExp.companyName,
+                        trailing: 'Primary',
+                        trailingColor: theme.colorScheme.primary,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                              builder: (_) => const ExperienceListPage()),
+                        ),
+                      ),
+                    if (primaryEdu != null)
+                      _EntryTile(
+                        icon: Icons.school_outlined,
+                        title: primaryEdu.school.trim().isEmpty
+                            ? 'Current study (tap to fill)'
+                            : primaryEdu.school,
+                        subtitle: primaryEdu.degree ?? primaryEdu.fieldOfStudy,
+                        trailing: 'Primary',
+                        trailingColor: theme.colorScheme.primary,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                              builder: (_) => const EducationListPage()),
+                        ),
+                      ),
+                    if (!roles.locked) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          TextButton.icon(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                  builder: (_) =>
+                                      const ExperienceListPage()),
+                            ),
+                            icon: const Icon(Icons.work_outline, size: 16),
+                            label: const Text('Add job'),
+                          ),
+                          const SizedBox(width: 8),
+                          TextButton.icon(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                  builder: (_) =>
+                                      const EducationListPage()),
+                            ),
+                            icon: const Icon(Icons.school_outlined, size: 16),
+                            label: const Text('Add study'),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (secondaryExps.isNotEmpty ||
+                        secondaryEdus.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text('Other entries',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant)),
+                      ...secondaryExps.map((e) => _EntryTile(
+                            icon: Icons.work_outline,
+                            title: e.jobTitle.trim().isEmpty
+                                ? '(untitled job)'
+                                : e.jobTitle,
+                            subtitle: e.companyName.trim().isEmpty
+                                ? null
+                                : e.companyName,
+                            trailing: e.role,
+                            trailingColor: null,
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                  builder: (_) =>
+                                      const ExperienceListPage()),
+                            ),
+                          )),
+                      ...secondaryEdus.map((e) => _EntryTile(
+                            icon: Icons.school_outlined,
+                            title: e.school.trim().isEmpty
+                                ? '(untitled study)'
+                                : e.school,
+                            subtitle: e.degree ?? e.fieldOfStudy,
+                            trailing: 'student',
+                            trailingColor: null,
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                  builder: (_) =>
+                                      const EducationListPage()),
+                            ),
+                          )),
+                    ],
+                  ],
+                ),
+              );
+            },
+          ),
+          const Divider(height: 24),
+        ],
+      ),
+    );
+  }
+}
+
+class _RolePicker extends ConsumerWidget {
+  final RolesData roles;
+  const _RolePicker({required this.roles});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    if (roles.locked) {
+      return Card(
+        color: theme.colorScheme.errorContainer,
+        child: ListTile(
+          leading: Icon(Icons.lock_outline,
+              color: theme.colorScheme.onErrorContainer),
+          title: Text(
+            'Account role: ${roles.current ?? "unknown"}',
+            style: TextStyle(color: theme.colorScheme.onErrorContainer),
+          ),
+          subtitle: Text(
+            'Entity account is locked and cannot be changed.',
+            style: TextStyle(color: theme.colorScheme.onErrorContainer),
+          ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Account role',
+            style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant)),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: roles.catalog.map((r) {
+            final selected = r.value == roles.current;
+            return ChoiceChip(
+              label: Text(r.label),
+              selected: selected,
+              onSelected: selected
+                  ? null
+                  : (_) async {
+                      try {
+                        await ref
+                            .read(rolesRepositoryProvider)
+                            .set(r.value);
+                        ref.invalidate(rolesDataProvider);
+                        ref.invalidate(myProfileFullProvider);
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Could not update: $e')),
+                          );
+                        }
+                      }
+                    },
+            );
+          }).toList(),
+        ),
+      ],
+    );
+  }
+}
+
+class _EntryTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final String? trailing;
+  final Color? trailingColor;
+  final VoidCallback onTap;
+  const _EntryTile({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.trailingColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(icon),
+      title: Text(title),
+      subtitle: subtitle == null ? null : Text(subtitle!),
+      trailing: trailing == null
+          ? const Icon(Icons.chevron_right, size: 18)
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: (trailingColor ?? Colors.grey).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    trailing!,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: trailingColor ?? Colors.grey.shade700,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const Icon(Icons.chevron_right, size: 18),
+              ],
+            ),
+      onTap: onTap,
+    );
   }
 }
