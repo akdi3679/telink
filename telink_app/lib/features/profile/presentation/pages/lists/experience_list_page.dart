@@ -114,6 +114,20 @@ class _ExperienceEditor extends ConsumerWidget {
           initialText: existing?.hoursPerWeek?.toString(),
         ),
         FormFieldSpec(
+          key: 'hourlyRate',
+          label: 'Hourly rate',
+          hint: 'e.g. 25.00',
+          type: FormFieldType.number,
+          initialText: existing?.hourlyRate?.toString(),
+        ),
+        FormFieldSpec(
+          key: 'currency',
+          label: 'Currency',
+          hint: 'TND / EUR / USD',
+          initialText: existing?.currency,
+          maxLength: 3,
+        ),
+        FormFieldSpec(
           key: 'role',
           label: 'Role',
           hint: 'employee / freelancer / entrepreneur / investor',

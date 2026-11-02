@@ -1,8 +1,8 @@
 /// Repository for every endpoint under /profile/*.
 ///
 /// Two families:
-///   - list entities (skills, education, ...) — GET/POST/PATCH/DELETE
-///   - single entities (medical, earnings, prefs) — GET/PUT
+///   - list entities (skills, education, ...) â€” GET/POST/PATCH/DELETE
+///   - single entities (medical, earnings, prefs) â€” GET/PUT
 ///
 /// Plus GET /profile/completion for the completion widget.
 library;
@@ -217,4 +217,24 @@ class ProfileItemsRepository {
   Future<void> _delete(String path) async {
     await _dio.delete(path);
   }
+
+  // ---------------------------------------------------------------------------
+  // Products
+  // ---------------------------------------------------------------------------
+  Future<List<Map<String, dynamic>>> listProducts() async {
+    final res = await _dio.get('/profile/products');
+    return ((res.data as List?) ?? []).cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> createProduct(Map<String, dynamic> body) async {
+    final res = await _dio.post('/profile/products', data: body);
+    return (res.data as Map).cast<String, dynamic>();
+  }
+
+  Future<Map<String, dynamic>> updateProduct(String id, Map<String, dynamic> body) async {
+    final res = await _dio.patch('/profile/products/$id', data: body);
+    return (res.data as Map).cast<String, dynamic>();
+  }
+
+  Future<void> deleteProduct(String id) => _delete('/profile/products/$id');
 }
