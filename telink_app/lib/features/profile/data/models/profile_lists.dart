@@ -36,6 +36,7 @@ class Education {
   final DateTime? endDate;
   final bool currentlyStudying;
   final String? description;
+  final bool isPrimary;
   const Education({
     required this.id,
     required this.school,
@@ -47,6 +48,7 @@ class Education {
     this.endDate,
     this.currentlyStudying = false,
     this.description,
+    this.isPrimary = false,
   });
   factory Education.fromJson(Map<String, dynamic> j) => Education(
         id: j['id'] as String,
@@ -59,6 +61,7 @@ class Education {
         endDate: _date(j['endDate']),
         currentlyStudying: (j['currentlyStudying'] as bool?) ?? false,
         description: j['description'] as String?,
+        isPrimary: (j['isPrimary'] as bool?) ?? false,
       );
 }
 
@@ -74,6 +77,8 @@ class Experience {
   final int? hoursPerWeek;
   final String? companyWebsite;
   final String? description;
+  final String? role;
+  final bool isPrimary;
   const Experience({
     required this.id,
     required this.jobTitle,
@@ -86,6 +91,8 @@ class Experience {
     this.hoursPerWeek,
     this.companyWebsite,
     this.description,
+    this.role,
+    this.isPrimary = false,
   });
   factory Experience.fromJson(Map<String, dynamic> j) => Experience(
         id: j['id'] as String,
@@ -99,6 +106,8 @@ class Experience {
         hoursPerWeek: (j['hoursPerWeek'] as num?)?.toInt(),
         companyWebsite: j['companyWebsite'] as String?,
         description: j['description'] as String?,
+        role: j['role'] as String?,
+        isPrimary: (j['isPrimary'] as bool?) ?? false,
       );
 }
 
