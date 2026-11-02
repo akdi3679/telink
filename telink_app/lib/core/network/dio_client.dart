@@ -27,6 +27,12 @@ class DioClient {
   final SecureStorage storage;
   Future<bool>? _refreshFuture;
 
+  // DPoP registration: once we've registered for a given access token,
+  // we skip re-registering on every request. A fresh login issues a new
+  // token, so the check naturally fails and we register again.
+  String? _dpopRegToken;
+  Future<void>? _dpopRegFuture;
+
   DioClient(this.storage)
       : dio = Dio(
           BaseOptions(
@@ -39,21 +45,11 @@ class DioClient {
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
-          // Respect an explicitly-set Authorization header. This is used
-          // by /profile/job-titles during signup, where the caller supplies
-          // a signup-scoped JWT instead of the (possibly stale) session
-          // access token from secure storage. Without this guard, a stale
-          // token in storage would overwrite the caller's header and every
-          // such request would 401.
           if (options.headers.containsKey('Authorization')) {
             handler.next(options);
             return;
           }
 
-          // Read the token defensively. If secure storage is broken on
-          // this device, we proceed without a token rather than crashing
-          // the request. Endpoints that require auth will return 401 and
-          // the app can handle it properly.
           String? token;
           try {
             token = await storage.readAccessToken();
@@ -67,6 +63,11 @@ class DioClient {
 
             final path = options.uri.path;
             if (!_skipDpop(path)) {
+              // Register the DPoP key for this session once, then reuse.
+              // Needed before signing: with DPOP_ENFORCED=true the server
+              // rejects any proof whose JWK doesn't match the session's
+              // registered key.
+              await _ensureDpopRegistered(token);
               try {
                 final proof = await DpopClient().signRequest(
                   method: options.method,
@@ -114,6 +115,48 @@ class DioClient {
       dio.interceptors.add(pinning);
     }
   }
+
+  // ── DPoP registration ────────────────────────────────
+
+  Future<void> _ensureDpopRegistered(String token) {
+    if (_dpopRegToken == token) return Future<void>.value();
+    final inflight = _dpopRegFuture;
+    if (inflight != null) return inflight;
+    final f = _doRegister(token).whenComplete(() {
+      _dpopRegFuture = null;
+    });
+    _dpopRegFuture = f;
+    return f;
+  }
+
+  Future<void> _doRegister(String token) async {
+    try {
+      final jwk = await DpopClient().publicJwk();
+      if (jwk == null) return;
+      final bare = Dio(
+        BaseOptions(
+          baseUrl: Env.apiUrl,
+          connectTimeout: const Duration(seconds: 10),
+          receiveTimeout: const Duration(seconds: 10),
+          contentType: 'application/json',
+        ),
+      );
+      await bare.post(
+        '/auth/dpop/register',
+        data: {'publicKey': jwk},
+        options: Options(headers: {'Authorization': 'Bearer $token'}),
+      );
+      _dpopRegToken = token;
+      debugPrint('[DPoP] key registered for current session');
+    } catch (e) {
+      // Registration failed. Leave _dpopRegToken unset so the next
+      // request retries. Signing still emits a proof; with
+      // DPOP_ENFORCED=false the server skips verification.
+      debugPrint('[DPoP] registration failed: $e');
+    }
+  }
+
+  // ── Refresh & retry ──────────────────────────────────
 
   Future<bool> _refreshOnce() {
     final inFlight = _refreshFuture;
@@ -196,6 +239,7 @@ class DioClient {
 
     final path = original.uri.path;
     if (!_skipDpop(path)) {
+      await _ensureDpopRegistered(newToken);
       try {
         final proof = await DpopClient().signRequest(
           method: original.method,
