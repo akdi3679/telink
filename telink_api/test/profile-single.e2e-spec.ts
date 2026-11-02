@@ -72,7 +72,6 @@ describe('Profile single (e2e)', () => {
       });
       if (u) {
         await prisma.userMedical.deleteMany({ where: { userId: u.id } });
-        await prisma.userEarnings.deleteMany({ where: { userId: u.id } });
         await prisma.userCallSmsPrefs.deleteMany({ where: { userId: u.id } });
         await prisma.userPrivacyPrefs.deleteMany({ where: { userId: u.id } });
         await prisma.userNotificationPrefs.deleteMany({ where: { userId: u.id } });
@@ -148,28 +147,7 @@ describe('Profile single (e2e)', () => {
   // Earnings
   // ---------------------------------------------------------------------------
   describe('Earnings', () => {
-    it('GET defaults', async () => {
-      const res = await request(app.getHttpServer())
-        .get('/profile/earnings')
-        .set('Authorization', `Bearer ${accessToken}`)
-        .expect(200);
-      expect(res.body.hourlyRate).toBeNull();
-      expect(res.body.currency).toBe('TND');
-    });
 
-    it('PUT then GET round-trips', async () => {
-      await request(app.getHttpServer())
-        .put('/profile/earnings')
-        .set('Authorization', `Bearer ${accessToken}`)
-        .send({ hourlyRate: 45.5, currency: 'eur' })
-        .expect(200);
-      const res = await request(app.getHttpServer())
-        .get('/profile/earnings')
-        .set('Authorization', `Bearer ${accessToken}`)
-        .expect(200);
-      expect(res.body.hourlyRate).toBe(45.5);
-      expect(res.body.currency).toBe('EUR');
-    });
   });
 
   // ---------------------------------------------------------------------------

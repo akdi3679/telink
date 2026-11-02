@@ -28,7 +28,6 @@ model User {
 
   // Profile completion relations (P3)
   medical           UserMedical?
-  earnings          UserEarnings?
   callSmsPrefs      UserCallSmsPrefs?
   privacyPrefs      UserPrivacyPrefs?
   notificationPrefs UserNotificationPrefs?
@@ -44,6 +43,8 @@ model User {
 
   edgesFrom NetworkEdge[] @relation("EdgeFrom")
   edgesTo   NetworkEdge[] @relation("EdgeTo")
+
+  products          UserProduct[]
 
   @@map("users")
 }
@@ -285,18 +286,6 @@ model UserMedical {
   @@map("user_medical")
 }
 
-model UserEarnings {
-  userId     String   @id @map("user_id") @db.Uuid
-  hourlyRate Decimal? @map("hourly_rate") @db.Decimal(10, 2)
-  currency   String   @default("TND") @db.Char(3)
-  createdAt  DateTime @default(now()) @map("created_at")
-  updatedAt  DateTime @updatedAt @map("updated_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@map("user_earnings")
-}
-
 model UserCallSmsPrefs {
   userId         String   @id @map("user_id") @db.Uuid
   callSound      String?  @map("call_sound")
@@ -410,6 +399,9 @@ model UserExperience {
 
   isPrimary Boolean @default(false) @map("is_primary")
   role      String?  // employee | freelancer | entrepreneur | investor
+
+  hourlyRate Decimal? @map("hourly_rate") @db.Decimal(10, 2)
+  currency   String?  @db.Char(3)
 
   @@map("user_experience")
 }
@@ -550,4 +542,22 @@ model NetworkEdge {
   @@index([fromId, type, status])
   @@index([toId, type, status])
   @@map("network_edges")
+}
+
+model UserProduct {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  name        String
+  description String?
+  price       Decimal? @db.Decimal(10, 2)
+  currency    String?  @db.Char(3)
+  imageUrl    String?  @map("image_url")
+  category    String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_products")
 }

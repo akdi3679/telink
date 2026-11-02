@@ -2,14 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { MedicalCryptoService, PrismaService } from '@telink/core';
 import {
   UpdateCallSmsPrefsDto,
-  UpdateEarningsDto,
   UpdateMedicalDto,
   UpdateNotificationPrefsDto,
   UpdatePrivacyPrefsDto,
 } from './dto/profile';
 
 /**
- * ProfileSingleService — one-row-per-user entities.
+ * ProfileSingleService â€” one-row-per-user entities.
  *
  * Medical: AES-256-GCM encrypted at rest. `null` input clears the field.
  * Earnings / preferences: plain upsert. Missing row returns defaults.
@@ -150,25 +149,7 @@ export class ProfileSingleService {
   // ---------------------------------------------------------------------------
   // Earnings
   // ---------------------------------------------------------------------------
-  async getEarnings(userId: string) {
-    const row = await this.prisma.userEarnings.findUnique({ where: { userId } });
-    return {
-      hourlyRate: row?.hourlyRate != null ? Number(row.hourlyRate) : null,
-      currency: row?.currency ?? 'TND',
-    };
-  }
 
-  async upsertEarnings(userId: string, dto: UpdateEarningsDto) {
-    const data: Record<string, unknown> = {};
-    if (dto.hourlyRate !== undefined) data.hourlyRate = dto.hourlyRate;
-    if (dto.currency !== undefined) data.currency = dto.currency.toUpperCase();
-    await this.prisma.userEarnings.upsert({
-      where: { userId },
-      create: { userId, ...data } as never,
-      update: data as never,
-    });
-    return this.getEarnings(userId);
-  }
 
   // ---------------------------------------------------------------------------
   // Call & SMS preferences

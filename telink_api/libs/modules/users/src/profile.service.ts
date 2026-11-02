@@ -16,7 +16,6 @@ export class ProfileService {
       include: {
         profile: true,
         medical: { select: { userId: true } },
-        earnings: true,
         callSmsPrefs: true,
         privacyPrefs: true,
         notificationPrefs: true,
@@ -37,15 +36,6 @@ export class ProfileService {
       user: this.safeUser(user),
       profile: user.profile,
       hasMedical: user.medical != null,
-      earnings: user.earnings
-        ? {
-            ...user.earnings,
-            hourlyRate:
-              user.earnings.hourlyRate != null
-                ? Number(user.earnings.hourlyRate)
-                : null,
-          }
-        : null,
       callSmsPrefs: user.callSmsPrefs,
       privacyPrefs: user.privacyPrefs,
       notificationPrefs: user.notificationPrefs,

@@ -22,7 +22,6 @@ describe('ProfileCompletionService', () => {
       id: 'u1',
       profile: null,
       medical: null,
-      earnings: null,
       callSmsPrefs: null,
       privacyPrefs: null,
       notificationPrefs: null,
@@ -34,6 +33,7 @@ describe('ProfileCompletionService', () => {
       travels: [],
       formations: [],
       associatedNames: [],
+      products: [],
         services: [],
     };
   }
@@ -45,9 +45,9 @@ describe('ProfileCompletionService', () => {
     expect(r.percent).toBe(0);
     const keys = r.sections.map((s) => s.key);
     expect(keys).toEqual([
-      'base', 'medical', 'earnings', 'skills', 'education', 'experience',
+      'base', 'medical', 'skills', 'education', 'experience',
       'hobbies', 'interests', 'travels', 'formations', 'associated-names',
-      'services', 'preferences',
+      'services', 'products', 'preferences',
     ]);
   });
 
@@ -65,7 +65,6 @@ describe('ProfileCompletionService', () => {
         emergencyNameEnc: 'x', emergencyPhoneEnc: 'x', emergencyRelationEnc: 'x',
         problemEnc: null, noteEnc: null, allergiesEnc: null, treatmentEnc: null,
       },
-      earnings: { hourlyRate: 50 },
       callSmsPrefs: { userId: 'u1' },
       privacyPrefs: { userId: 'u1' },
       notificationPrefs: { userId: 'u1' },
@@ -78,6 +77,7 @@ describe('ProfileCompletionService', () => {
       formations: [{ id: '1' }],
       services: [{ id: '1' }],
       associatedNames: [{ id: '1' }],
+      products: [{ id: '1' }],
     });
     const r = await service.compute('u1');
     expect(r.percent).toBe(100);

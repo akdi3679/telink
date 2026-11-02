@@ -3,6 +3,7 @@ import {
   IsDateString,
   IsIn,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
   Length,
@@ -67,6 +68,15 @@ export class CreateExperienceDto {
   @IsOptional()
   @IsBoolean()
   isPrimary?: boolean;
+
+  @IsOptional()
+  @IsNumber()
+  hourlyRate?: number;
+
+  @IsOptional()
+  @IsString()
+  @IsIn(['TND', 'EUR', 'USD', 'GBP', 'MAD', 'DZD'])
+  currency?: string;
 }
 
 export class UpdateExperienceDto {
@@ -127,4 +137,13 @@ export class UpdateExperienceDto {
   @IsOptional()
   @IsBoolean()
   isPrimary?: boolean;
+
+  @IsOptional()
+  @IsNumber()
+  hourlyRate?: number;
+
+  @IsOptional()
+  @IsString()
+  @IsIn(['TND', 'EUR', 'USD', 'GBP', 'MAD', 'DZD'])
+  currency?: string;
 }

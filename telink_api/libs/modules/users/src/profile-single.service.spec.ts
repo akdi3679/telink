@@ -14,7 +14,6 @@ describe('ProfileSingleService', () => {
         update: jest.fn().mockResolvedValue({}),
       },
       userMedical: { findUnique: jest.fn(), upsert: jest.fn() },
-      userEarnings: { findUnique: jest.fn(), upsert: jest.fn() },
       userCallSmsPrefs: { findUnique: jest.fn(), upsert: jest.fn() },
       userPrivacyPrefs: { findUnique: jest.fn(), upsert: jest.fn() },
       userNotificationPrefs: { findUnique: jest.fn(), upsert: jest.fn() },
@@ -84,30 +83,6 @@ describe('ProfileSingleService', () => {
       await service.upsertMedical('u1', { organDonor: true });
       const arg = prisma.userMedical.upsert.mock.calls[0][0];
       expect(arg.create.organDonor).toBe(true);
-    });
-  });
-
-  describe('Earnings', () => {
-    it('returns defaults when no row', async () => {
-      prisma.userEarnings.findUnique.mockResolvedValue(null);
-      const r = await service.getEarnings('u1');
-      expect(r).toEqual({ hourlyRate: null, currency: 'TND' });
-    });
-
-    it('upsertEarnings uppercases currency', async () => {
-      prisma.userEarnings.upsert.mockResolvedValue({});
-      prisma.userEarnings.findUnique.mockResolvedValue({
-        userId: 'u1',
-        hourlyRate: 50,
-        currency: 'EUR',
-      });
-      const r = await service.upsertEarnings('u1', {
-        hourlyRate: 50,
-        currency: 'eur',
-      });
-      const arg = prisma.userEarnings.upsert.mock.calls[0][0];
-      expect(arg.create.currency).toBe('EUR');
-      expect(r.currency).toBe('EUR');
     });
   });
 

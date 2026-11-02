@@ -10,7 +10,6 @@ import { CurrentUser, JwtAuthGuard, JwtPayload } from '@telink/core';
 import { ProfileSingleService } from './profile-single.service';
 import {
   UpdateCallSmsPrefsDto,
-  UpdateEarningsDto,
   UpdateMedicalDto,
   UpdateNotificationPrefsDto,
   UpdatePrivacyPrefsDto,
@@ -23,7 +22,7 @@ export class ProfileSingleController {
   constructor(private readonly single: ProfileSingleService) {}
 
   // ---------------------------------------------------------------------------
-  // Medical â€” step-up gated. Only the account owner can read/write.
+  // Medical Ã¢â‚¬â€ step-up gated. Only the account owner can read/write.
   // ---------------------------------------------------------------------------
   @Get('medical')
   @UseGuards(StepUpGuard)
@@ -43,17 +42,6 @@ export class ProfileSingleController {
   // ---------------------------------------------------------------------------
   // Earnings
   // ---------------------------------------------------------------------------
-  @Get('earnings')
-  getEarnings(@CurrentUser() user: JwtPayload) {
-    return this.single.getEarnings(user.sub);
-  }
-
-  @Put('earnings')
-  @HttpCode(200)
-  upsertEarnings(@CurrentUser() user: JwtPayload, @Body() dto: UpdateEarningsDto) {
-    return this.single.upsertEarnings(user.sub, dto);
-  }
-
   // ---------------------------------------------------------------------------
   // Call & SMS preferences
   // ---------------------------------------------------------------------------

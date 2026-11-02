@@ -26,7 +26,6 @@ export class ProfileCompletionService {
       include: {
         profile: true,
         medical: true,
-        earnings: true,
         callSmsPrefs: true,
         privacyPrefs: true,
         notificationPrefs: true,
@@ -38,6 +37,7 @@ export class ProfileCompletionService {
         travels: { select: { id: true } },
         formations: { select: { id: true } },
         associatedNames: { select: { id: true } },
+        products: { select: { id: true } },
         services: { select: { id: true } },
       },
     });
@@ -51,11 +51,6 @@ export class ProfileCompletionService {
     const sections: CompletionSection[] = [
       this.baseSection(user.profile as Record<string, unknown> | null),
       this.medicalSection(user.medical as Record<string, unknown> | null),
-      this.singleSection(
-        'earnings',
-        'Earnings',
-        (user.earnings as { hourlyRate?: unknown } | null)?.hourlyRate != null,
-      ),
       this.countSection('skills', 'Skills', user.skills.length),
       this.countSection('education', 'Education', user.education.length),
       this.countSection('experience', 'Experience', user.experiences.length),
@@ -69,6 +64,7 @@ export class ProfileCompletionService {
         user.associatedNames.length,
       ),
       this.countSection('services', 'Services', user.services.length),
+      this.countSection('products', 'Products', user.products.length),
       this.singleSection('preferences', 'Preferences', prefsCount > 0),
     ];
 
