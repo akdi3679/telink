@@ -1,9 +1,10 @@
-import 'package:flutter/foundation.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/routing/routes.dart';
 import '../../../../core/security/passkey_error.dart';
+import '../../../../core/security/webauthn_client.dart';
 import '../providers/auth_providers.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
@@ -93,7 +94,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const showPasskey = kIsWeb;
+    final showPasskey = WebAuthnClient.isSupported;
     final busy = _loading || _passkeyLoading;
 
     return Scaffold(

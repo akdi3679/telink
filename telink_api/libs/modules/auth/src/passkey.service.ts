@@ -18,7 +18,7 @@ import { PASSKEY_CHALLENGE_TTL_SEC } from './auth.constants';
 interface PasskeyConfig {
   rpId: string;
   rpName: string;
-  origin: string;
+  origins: string[];
 }
 
 @Injectable()
@@ -32,11 +32,20 @@ export class PasskeyService {
   ) {}
 
   private get cfg(): PasskeyConfig {
+    const base =
+      this.config.get<string>('WEBAUTHN_ORIGIN') ?? 'http://localhost:8080';
+    const extra = this.config.get<string>('WEBAUTHN_ORIGIN_EXTRA') ?? '';
+    const origins = [
+      base,
+      ...extra
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ];
     return {
       rpId: this.config.get<string>('WEBAUTHN_RP_ID') ?? 'localhost',
       rpName: this.config.get<string>('WEBAUTHN_RP_NAME') ?? 'Telink',
-      origin:
-        this.config.get<string>('WEBAUTHN_ORIGIN') ?? 'http://localhost:8080',
+      origins,
     };
   }
 
@@ -105,7 +114,7 @@ export class PasskeyService {
       verification = await verifyRegistrationResponse({
         response,
         expectedChallenge: challenge,
-        expectedOrigin: this.cfg.origin,
+        expectedOrigin: this.cfg.origins,
         expectedRPID: this.cfg.rpId,
         requireUserVerification: false,
       });
@@ -208,7 +217,7 @@ export class PasskeyService {
       verification = await verifyAuthenticationResponse({
         response,
         expectedChallenge: stored.challenge,
-        expectedOrigin: this.cfg.origin,
+        expectedOrigin: this.cfg.origins,
         expectedRPID: this.cfg.rpId,
         requireUserVerification: false,
         credential: {

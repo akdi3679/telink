@@ -18,6 +18,7 @@ dependencies:
   pointycastle: ^3.9.1
   flutter_secure_storage: ^9.2.2
   web: ^1.1.0
+  passkeys: ^2.23.0
 
 dev_dependencies:
   flutter_test:

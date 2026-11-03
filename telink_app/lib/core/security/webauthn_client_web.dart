@@ -21,6 +21,8 @@ external JSPromise<JSObject?> _credentialsCreate(JSObject options);
 external JSPromise<JSObject?> _credentialsGet(JSObject options);
 
 class WebAuthnClient {
+  static bool get isSupported => true;
+
   /// Runs the WebAuthn creation ceremony.
   /// `options` is the JSON object returned by /auth/passkey/register/begin.
   /// Returns the RegistrationResponseJSON expected by the backend.

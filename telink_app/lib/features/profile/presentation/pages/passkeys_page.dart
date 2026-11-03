@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/security/passkey_error.dart';
@@ -62,7 +62,7 @@ class PasskeysPage extends ConsumerWidget {
 /// On mobile (Android/iOS), the native passkey API is not wired yet,
 /// so we show an honest "coming soon" sheet.
 Future<void> _onAdd(BuildContext context, WidgetRef ref) async {
-  if (kIsWeb) {
+  if (WebAuthnClient.isSupported) {
     await _showAddDialog(context, ref);
     return;
   }
