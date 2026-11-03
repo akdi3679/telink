@@ -783,10 +783,10 @@ app running.
 
 ### Constants vs env vars
 
-LOCKOUT_MAX_ATTEMPTS and LOCKOUT_WINDOW_SEC are true constants â€” read
+LOCKOUT_MAX_ATTEMPTS and LOCKOUT_WINDOW_SEC are true constants Ã¢â‚¬â€ read
 at module load, no env override.
 
-LOCKOUT_DURATION_SEC is environment-dependent â€” read at call time so
+LOCKOUT_DURATION_SEC is environment-dependent Ã¢â‚¬â€ read at call time so
 tests can shorten it.
 
 ### How to modify
@@ -964,10 +964,10 @@ into the server package. If you upgrade to v13, change the imports.
 A diagnostic page at /debug/webauthn confirms the browser exposes
 WebAuthn. Result on SRWare Iron (Chromium fork), Windows 10:
 
-    Secure context (HTTPS or localhost)     -> âœ…
-    PublicKeyCredential API                 -> âœ…
-    navigator.credentials API               -> âœ…
-    Device has platform authenticator       -> âŒ
+    Secure context (HTTPS or localhost)     -> Ã¢Å“â€¦
+    PublicKeyCredential API                 -> Ã¢Å“â€¦
+    navigator.credentials API               -> Ã¢Å“â€¦
+    Device has platform authenticator       -> Ã¢ÂÅ’
 
 Verdict: the browser supports WebAuthn. The dev machine has no
 platform authenticator configured (Windows Hello not set up, no
@@ -1810,16 +1810,17 @@ envelope encryption (AWS KMS or HashiCorp Vault) - see Phase 16.
 
 ## 11. Changelog
 
-- **2026-11-02** — Session 3d: Mobile DPoP (real). Replaces `dpop_client_stub.dart` (always returned null) with a real ES256 client. Uses pointycastle for raw R||S signing and flutter_secure_storage for the private scalar. `DioClient` now registers the public JWK via `POST /auth/dpop/register` once per access token, then signs every non-exempt request. `DPOP_ENFORCED=true` is now safe for mobile. Tests: `test/dpop_client_io_test.dart` (3). No backend changes.
+- **2026-11-03** — Session 3e: Mobile passkeys (native). Adds `webauthn_client_io.dart` using `passkeys ^2.23.0` (Android Credential Manager / iOS ASAuthorization). `webauthn_client.dart` now conditionally exports web OR io. `isSupported` static getter replaces the `kIsWeb` guard in `passkeys_page.dart` and `login_page.dart`. Server `PasskeyService` accepts an origin array via `WEBAUTHN_ORIGIN_EXTRA` — needed because Android wraps the ceremony with `android:apk-key-hash:<base64url-sha256-of-cert>` origin. New env var. Existing passkey e2e still green (6/6). Not yet validated on real phone (pending keystore setup).
+- **2026-11-02** â€” Session 3d: Mobile DPoP (real). Replaces `dpop_client_stub.dart` (always returned null) with a real ES256 client. Uses pointycastle for raw R||S signing and flutter_secure_storage for the private scalar. `DioClient` now registers the public JWK via `POST /auth/dpop/register` once per access token, then signs every non-exempt request. `DPOP_ENFORCED=true` is now safe for mobile. Tests: `test/dpop_client_io_test.dart` (3). No backend changes.
 
-- **2026-10-11** â€” Delete-account step-up enforcement. `DELETE /auth/account` now uses `StepUpGuard` + `@RequireStepUp()`; requires an elevated session. Mobile `delete_account_page.dart` calls `requireStepUp()` before the destructive dialog. Fixed stale Riverpod cache: `requireStepUp` now calls `ref.invalidate(stepUpStatusProvider)` before reading, so a previous session's elevated state can't leak into a new one. Verified end-to-end on web and phone.
+- **2026-10-11** Ã¢â‚¬â€ Delete-account step-up enforcement. `DELETE /auth/account` now uses `StepUpGuard` + `@RequireStepUp()`; requires an elevated session. Mobile `delete_account_page.dart` calls `requireStepUp()` before the destructive dialog. Fixed stale Riverpod cache: `requireStepUp` now calls `ref.invalidate(stepUpStatusProvider)` before reading, so a previous session's elevated state can't leak into a new one. Verified end-to-end on web and phone.
 - **2026-10-09** - Session 5c final polish: splash screen eliminates welcome-flash on cold start. Session restore retries transient failures up to 3x. Passkey error messages mapped to friendly text. Passkey login hint added. Login activity log page and backup passkey banner shipped earlier in the session.
 - **2026-10-08** - Session 5b complete: Bio Verification page with real (device biometric + security questions) and mock (hand palmprint, face liveness, vein mode, iris) cards. Custom security questions allowed. Partial re-enrollment: change one slot without re-filling all. Elevated TTL raised to 15 min. Step-up prompts on recovery codes and passkey add/delete. Coming-soon bottom sheets reference MEMORY_BIOMETRICS.md. 64/64 backend e2e pass.
 - **2026-10-08** - Session 5b polish: custom security questions allowed, change-lock requires step-up when already enrolled, client-side step-up prompts on recovery generate and passkey add/delete. Bio Verification page, security overview, coming-soon cards for hand/face/vein/iris. Backend step-up e2e tests: 64/64 pass.
 - **2026-10-08** - Session 5b: Mobile step-up UI. Bio Verification page with real (device biometric + security questions) and mock (hand palmprint, face liveness, vein mode, iris) cards. Security questions enroll + verify screens. Security overview dashboard. Step-up dialog triggered before high-risk actions. Coming-soon bottom sheets reference MEMORY_BIOMETRICS.md. All info-level lint warnings cleaned.
 - **2026-10-08** - Session 4b: Recovery codes UI + forgot password flow + logout confirmation. Profile -> Security -> Recovery codes page. Two-step reset flow from login screen. Logout now asks for confirmation. Full recovery lifecycle works end-to-end on web.
 - **2026-10-08** - Session 4a: Account recovery backend. 10 one-time codes per user, hashed with Argon2id, two-step reset flow with 10-minute reset token. All sessions revoked on successful recovery. New RecoveryCode model and 4 endpoints (/generate, /status, /verify, /complete). Rate limited to 5 attempts/hour per email. Recovery emails sent on generate and complete. 8 new e2e tests. 55/55 e2e pass. Test env overrides added via test/setup-env.ts.
-- **2026-10-08** - Session 3c: Auto-refresh on 401. Dio interceptor detects expired access tokens, calls /auth/refresh, re-signs DPoP, retries the original request. Concurrent 401s coalesce into a single refresh. Tokens are only cleared on genuine 401/403, not on cancel/offline/5xx. Verified: 2 parallel requests â†’ 1 refresh â†’ both retry â†’ 200.
+- **2026-10-08** - Session 3c: Auto-refresh on 401. Dio interceptor detects expired access tokens, calls /auth/refresh, re-signs DPoP, retries the original request. Concurrent 401s coalesce into a single refresh. Tokens are only cleared on genuine 401/403, not on cancel/offline/5xx. Verified: 2 parallel requests Ã¢â€ â€™ 1 refresh Ã¢â€ â€™ both retry Ã¢â€ â€™ 200.
 - **2026-10-07 (night)** - Session 3b: DPoP client. Browser generates ECDSA P-256 key, stores in IndexedDB as non-extractable, signs every request via Dio interceptor. Verified: with DPOP_ENFORCED=true, the browser works normally and PowerShell gets 401 "DPoP proof required". This is RFC 9449 proof-of-possession. Known gap: no automatic token refresh on 401.
 - **2026-10-07 (evening)** - Session 3a: DPoP backend. Proof-of-possession verification (RFC 9449, ES256). New DpopService, DpopController, JwtAuthGuard enforcement. Session gained dpopPublicKeyJwk. Redis jti replay prevention. DPOP_ENFORCED=false by default. 9 new e2e tests. 46/46 e2e pass.
 - **2026-10-07 (day)** - Session 2: IP-based geolocation. Server resolves client location from IP using DB-IP Lite (self-hosted MaxMind format). Client-supplied x-geo-lat/lng headers are now ignored. Impossible-travel detection is now spoof-resistant. New GeoService. 21/21 unit, 37/37 e2e pass.
@@ -1842,7 +1843,7 @@ envelope encryption (AWS KMS or HashiCorp Vault) - see Phase 16.
 - **2026-10-04** - Email+password rework complete. Phone + email + password signup. 10/10 unit, 10/10 e2e.
 - **2026-10-03** - Initial auth (phone OTP) replaced with new schema.
 
-## 12. Recent additions (2026-10-11 â†’ 2026-10-18)
+## 12. Recent additions (2026-10-11 Ã¢â€ â€™ 2026-10-18)
 
 These additions support the Profile feature (see `docs/features/profile.md`).
 
@@ -1856,8 +1857,8 @@ These additions support the Profile feature (see `docs/features/profile.md`).
 
 **Guard behavior:**
 
-- `@AllowSignupScope()` absent â†’ signup-scoped tokens rejected with 401 "Wrong token type"
-- `@AllowSignupScope()` present â†’ signup-scoped tokens accepted
+- `@AllowSignupScope()` absent Ã¢â€ â€™ signup-scoped tokens rejected with 401 "Wrong token type"
+- `@AllowSignupScope()` present Ã¢â€ â€™ signup-scoped tokens accepted
 - Signup-scoped tokens bypass the DPoP check (they have no session to bind a key to)
 - Admin/owner checks still apply normally
 
@@ -1865,12 +1866,12 @@ These additions support the Profile feature (see `docs/features/profile.md`).
 
 ### 12.2 `sexe` and `medicalVisibility` stripping
 
-**Where:** `libs/modules/users/src/users.service.ts` â€” `getPublic()` method.
+**Where:** `libs/modules/users/src/users.service.ts` Ã¢â‚¬â€ `getPublic()` method.
 
 When `GET /users/:id` is called by a non-owner, the response's `profile` object strips:
 
-- `sexe` â€” private, never exposed publicly (see profile Â§3)
-- `medicalVisibility` â€” internal, never exposed
+- `sexe` Ã¢â‚¬â€ private, never exposed publicly (see profile Ã‚Â§3)
+- `medicalVisibility` Ã¢â‚¬â€ internal, never exposed
 
 This is a **destructure-and-drop** in the projection, applied unconditionally before the `UserPrivacyPrefs` filter:
 
@@ -1881,45 +1882,45 @@ Where: libs/modules/users/src/dto/update-profile.dto.ts
 
 jobTitle is now part of UpdateProfileDto (@MaxLength(120), optional). Added in P3-S5 when Profile.jobTitle needed to be editable from the mobile edit page.
 
-A duplicate jobTitle entry was also removed in a follow-up fix â€” the DTO now has exactly one jobTitle field.
+A duplicate jobTitle entry was also removed in a follow-up fix Ã¢â‚¬â€ the DTO now has exactly one jobTitle field.
 
 12.4 DTO optionality (PATCH semantics)
 Where: all libs/modules/users/src/dto/profile/*.dto.ts files.
 
 Every Update*Dto field is now @IsOptional(). Before this fix, UpdateHobbyDto, UpdateInterestDto, and UpdateAssociatedNameDto had non-optional fields, which broke partial updates (PATCH with only the changed field).
 
-12.5 Signup hardening â€” planned (Task D, not shipped)
+12.5 Signup hardening Ã¢â‚¬â€ planned (Task D, not shipped)
 Signup is good but not yet bank-level. Planned hardening slice (Task D):
 
 Item  Status
-Verify-email brute force protection âœ… Exists (5 attempts in SIGNUP_MAX_ATTEMPTS), verify behavior in e2e
-Account enumeration behavior  âš ï¸ signupStart leaks existence via 409 "Phone already registered" / "Email already registered" â€” should return identical response, deliver code only if email not taken
-Disposable email blocklist  âŒ Not shipped
-Anti-automation proof-of-work âŒ Not shipped
-Stronger password rules âš ï¸ Currently 8+ chars, letter + digit. Bank-grade should be 10+ chars + top-1000 common-password blocklist
-IP/phone country consistency check  âŒ Not shipped
-Signup resume behavior (not a bug): if a user starts signup but doesn't complete it, a second signup attempt with the same phone/email works normally. Until POST /auth/signup/complete succeeds, no User row exists â€” only a PendingSignup (10-minute TTL). Nothing to "resume" from.
+Verify-email brute force protection Ã¢Å“â€¦ Exists (5 attempts in SIGNUP_MAX_ATTEMPTS), verify behavior in e2e
+Account enumeration behavior  Ã¢Å¡Â Ã¯Â¸Â signupStart leaks existence via 409 "Phone already registered" / "Email already registered" Ã¢â‚¬â€ should return identical response, deliver code only if email not taken
+Disposable email blocklist  Ã¢ÂÅ’ Not shipped
+Anti-automation proof-of-work Ã¢ÂÅ’ Not shipped
+Stronger password rules Ã¢Å¡Â Ã¯Â¸Â Currently 8+ chars, letter + digit. Bank-grade should be 10+ chars + top-1000 common-password blocklist
+IP/phone country consistency check  Ã¢ÂÅ’ Not shipped
+Signup resume behavior (not a bug): if a user starts signup but doesn't complete it, a second signup attempt with the same phone/email works normally. Until POST /auth/signup/complete succeeds, no User row exists Ã¢â‚¬â€ only a PendingSignup (10-minute TTL). Nothing to "resume" from.
 
 
-13. Signup hardening (2026-10-18 â†’ 2026-10-19)
-Signup is now the same tier as login. Closes the gap noted in Â§12.5.
+13. Signup hardening (2026-10-18 Ã¢â€ â€™ 2026-10-19)
+Signup is now the same tier as login. Closes the gap noted in Ã‚Â§12.5.
 
 13.1 Shipped
 Item  Before  After
 Account enumeration 409 leaks existence Identical 201 {signupId} for every request (real or fake UUID)
-Disposable email blocklist  âŒ âœ… 70 domains (libs/modules/auth/src/security/disposable-emails.ts)
-Common password blocklist âŒ âœ… ~100 passwords, case-insensitive (common-passwords.ts)
+Disposable email blocklist  Ã¢ÂÅ’ Ã¢Å“â€¦ 70 domains (libs/modules/auth/src/security/disposable-emails.ts)
+Common password blocklist Ã¢ÂÅ’ Ã¢Å“â€¦ ~100 passwords, case-insensitive (common-passwords.ts)
 Password minimum  8 chars 10 chars, letter + digit
-Anti-automation âŒ âœ… 17-bit PoW challenge on /auth/signup/start
-IP/phone country audit  âŒ âœ… audit event only, never blocks
+Anti-automation Ã¢ÂÅ’ Ã¢Å“â€¦ 17-bit PoW challenge on /auth/signup/start
+IP/phone country audit  Ã¢ÂÅ’ Ã¢Å“â€¦ audit event only, never blocks
 13.2 Proof-of-work
-GET /auth/signup/challenge â†’ { challengeId, challenge, difficulty }. Stored in Redis, TTL 5 min, single-use.
+GET /auth/signup/challenge Ã¢â€ â€™ { challengeId, challenge, difficulty }. Stored in Redis, TTL 5 min, single-use.
 
 /auth/signup/start accepts challengeId + solution when POW_ENFORCED=true.
 
 Verification: SHA-256(${challenge}:${solution}) must have difficulty leading zero bits. Deleted from Redis before verifying to prevent race.
 
-Client (Flutter): SignupPowService.fetchChallenge() â†’ solve() (via compute() with sync fallback â€” Isolate.run fails silently on web). Best-effort: if fetch or solve fails, client proceeds without PoW and lets the backend accept (dev) or reject (prod).
+Client (Flutter): SignupPowService.fetchChallenge() Ã¢â€ â€™ solve() (via compute() with sync fallback Ã¢â‚¬â€ Isolate.run fails silently on web). Best-effort: if fetch or solve fails, client proceeds without PoW and lets the backend accept (dev) or reject (prod).
 
 POW_ENFORCED=false default in .env (dev). Set true in production.
 
@@ -1930,22 +1931,22 @@ Why: /profile/job-titles is needed during signup, before the user has a session.
 
 Behavior:
 
-Route marked @AllowSignupScope() â†’ accepts scope=access and scope=signup
+Route marked @AllowSignupScope() Ã¢â€ â€™ accepts scope=access and scope=signup
 
-Unmarked route â†’ signup tokens rejected (401 "Wrong token type")
+Unmarked route Ã¢â€ â€™ signup tokens rejected (401 "Wrong token type")
 
 Signup tokens bypass DPoP (no session to bind a key)
 
 Applied to: JobTitlesController only.
 
 13.4 Tests added
-test/signup-hardening.e2e-spec.ts (10 tests) â€” disposable email, enumeration, password rules
+test/signup-hardening.e2e-spec.ts (10 tests) Ã¢â‚¬â€ disposable email, enumeration, password rules
 
-test/signup-pow.e2e-spec.ts (6 tests) â€” challenge shape, enforcement toggle, valid/wrong/reused solution
+test/signup-pow.e2e-spec.ts (6 tests) Ã¢â‚¬â€ challenge shape, enforcement toggle, valid/wrong/reused solution
 
-test/auth.e2e-spec.ts â€” updated "taken phone â†’ 201 + signupId (enumeration defense)"
+test/auth.e2e-spec.ts Ã¢â‚¬â€ updated "taken phone Ã¢â€ â€™ 201 + signupId (enumeration defense)"
 
-Unit auth.service.spec.ts â€” sets process.env.POW_ENFORCED = 'false' at module load so unit tests skip the challenge requirement
+Unit auth.service.spec.ts Ã¢â‚¬â€ sets process.env.POW_ENFORCED = 'false' at module load so unit tests skip the challenge requirement
 ## 9.12 Mobile DPoP (real, not stub) - Session 3d
 
 > Implemented 2026-11-02. Replaces the null-returning `dpop_client_stub.dart`
@@ -2015,3 +2016,66 @@ mobile login shows `registered: true` from `/auth/dpop/status`.
 - JWK shape (kty=EC, crv=P-256, x/y = 32 bytes each, no `d` field)
 - Full proof structure + local signature verification against embedded JWK
 - `jti` fresh per call
+
+## 9.13 Mobile Passkeys (native, Android/iOS) â€” Session 3e
+
+> Implemented 2026-11-03. Replaces the "coming next" sheet with real
+> Android Credential Manager / iOS ASAuthorization via the `passkeys`
+> package. Web flow unchanged.
+
+### Files
+
+| File | Change |
+|---|---|
+| `telink_app/lib/core/security/webauthn_client_io.dart` | NEW â€” native impl via `passkeys ^2.23.0` |
+| `telink_app/lib/core/security/webauthn_client.dart` | adds `dart.library.io` branch |
+| `telink_app/lib/core/security/webauthn_client_stub.dart` | adds `isSupported => false` |
+| `telink_app/lib/core/security/webauthn_client_web.dart` | adds `isSupported => true` |
+| `telink_app/lib/features/profile/presentation/pages/passkeys_page.dart` | gates on `WebAuthnClient.isSupported` (was `kIsWeb`) |
+| `telink_app/lib/features/auth/presentation/pages/login_page.dart` | same |
+| `telink_app/pubspec.yaml` | adds `passkeys: ^2.23.0` |
+| `telink_api/libs/modules/auth/src/passkey.service.ts` | `expectedOrigin` accepts `string[]` |
+| `telink_api/.env` / `.env.example` | adds `WEBAUTHN_ORIGIN_EXTRA` |
+
+### Wire contract
+
+`webauthn_client_io.dart` returns maps that `@simplewebauthn/server`
+v11 accepts directly. The `passkeys` package returns ceremony fields
+FLAT (`r.clientDataJSON`, `r.attestationObject`) â€” the io client nests
+them under `response` to match `RegistrationResponseJSON` /
+`AuthenticationResponseJSON`.
+
+### Multi-origin support (dev)
+
+Android Credential Manager cannot use `rpID: "localhost"` with an HTTP
+origin â€” it wraps the ceremony with
+`clientDataJSON.origin = "android:apk-key-hash:<base64url-sha256-of-signing-cert>"`.
+
+Server accepts multiple origins:
+
+- `WEBAUTHN_ORIGIN` â€” primary (web dev: `http://localhost:8080`)
+- `WEBAUTHN_ORIGIN_EXTRA` â€” comma-separated extras
+
+`PasskeyService.cfg.origins` returns `string[]`; both verify calls
+receive it. Single-origin setups are wrapped into a 1-element array.
+
+### One-time Android setup (per dev machine)
+
+1. `flutter run -d <android>` once â€” auto-generates `~/.android/debug.keystore`
+2. Run `.\scripts\webauthn-android-setup.ps1` â€” extracts SHA-256, prints the origin
+3. Add `WEBAUTHN_ORIGIN_EXTRA=android:apk-key-hash:...` to `telink_api/.env`
+4. Restart the API
+5. Register a passkey on the phone
+
+### Known limits
+
+- iOS path written but untested (needs iOS build + Apple dev account)
+- `requireUserVerification: false` on server (same as web)
+- Only P-256 (ES256) â€” matches `pubKeyCredParams` from server
+- Package pinned to `^2.23.0` â€” if resolved version drifts, adjust `webauthn_client_io.dart`
+
+### Testing status
+
+- `flutter analyze` â€” clean
+- `pnpm test:e2e -- passkey` â€” 6/6 pass
+- **On-device test deferred** â€” pending keystore setup
