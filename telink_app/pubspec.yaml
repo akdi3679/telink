@@ -25,5 +25,9 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^4.0.0
 
+dependency_overrides:
+  passkeys_web:
+    path: ./packages/passkeys_web
+
 flutter:
   uses-material-design: true

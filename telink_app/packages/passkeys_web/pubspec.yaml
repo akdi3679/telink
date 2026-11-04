@@ -1,0 +1,15 @@
+﻿name: passkeys_web
+description: >
+  No-op stub to prevent passkeys_web from registering as a web plugin
+  in the release build. Telink web uses webauthn_client_web.dart
+  (direct navigator.credentials calls) and never routes through the
+  passkeys package on web. The real passkeys_web 2.10.1 crashes Iron
+  133 at engine init with "Cannot read properties of undefined
+  (reading 'init')".
+version: 2.10.1
+publish_to: "none"
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+dependencies:
+  flutter:
+    sdk: flutter
