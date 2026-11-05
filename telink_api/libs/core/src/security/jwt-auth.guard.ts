@@ -17,6 +17,7 @@ export interface JwtPayload {
   sub: string;
   phone?: string;
   role?: string;
+  profileRole?: string | null;
   sessionId?: string;
   scope?: 'access' | 'refresh' | 'signup';
 }

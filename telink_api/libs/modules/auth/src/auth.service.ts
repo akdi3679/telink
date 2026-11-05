@@ -368,6 +368,7 @@ export class AuthService {
       user.id,
       user.phone,
       user.role,
+      user.profile?.role ?? null,
     );
     return {
       ...tokens,
@@ -464,6 +465,7 @@ export class AuthService {
       user.id,
       user.phone,
       user.role,
+      user.profile?.role ?? null,
       ctx,
     );
 
@@ -533,6 +535,7 @@ export class AuthService {
         sub: user.id,
         phone: user.phone,
         role: user.role,
+        profileRole: user.profile?.role ?? null,
         scope: 'access',
         sessionId: rotated.sessionId,
       },
@@ -641,6 +644,7 @@ export class AuthService {
     userId: string,
     phone: string,
     role: string,
+    profileRole: string | null,
     ctx?: LoginContext,
   ) {
     const issued = await this.tokens.issueTokens({
@@ -658,6 +662,7 @@ export class AuthService {
         sub: userId,
         phone,
         role,
+        profileRole,
         scope: 'access',
         sessionId: issued.sessionId,
       },
@@ -835,7 +840,13 @@ export class AuthService {
     if (user.status !== 'active') {
       throw BizErr.Forbidden('Account is not active');
     }
-const tokens = await this.issueTokens(user.id, user.phone, user.role, ctx);
+const tokens = await this.issueTokens(
+      user.id,
+      user.phone,
+      user.role,
+      user.profile?.role ?? null,
+      ctx,
+    );
 
     await this.events.write({
       userId: user.id,
@@ -903,6 +914,7 @@ const tokens = await this.issueTokens(user.id, user.phone, user.role, ctx);
     role: string;
     status: string;
     createdAt: Date;
+    profile?: { role: string } | null;
   }) {
     return {
       id: u.id,
@@ -910,6 +922,7 @@ const tokens = await this.issueTokens(user.id, user.phone, user.role, ctx);
       email: u.email,
       emailVerified: u.emailVerified,
       role: u.role,
+      profileRole: u.profile?.role ?? null,
       status: u.status,
       createdAt: u.createdAt,
     };
