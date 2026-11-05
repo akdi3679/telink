@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { BizErr, PrismaService, RedisService, SecurityEventWriter } from '@telink/core';
-import { hash as argonHash, verify as argonVerify } from '@node-rs/argon2';
+import { passwordHash as argonHash, passwordVerify as argonVerify } from '@telink/core';
 import {
   STEPUP_ANSWER_MAX_LENGTH,
   STEPUP_ANSWER_MIN_LENGTH,

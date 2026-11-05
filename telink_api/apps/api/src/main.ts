@@ -4,7 +4,11 @@ import { Request, Response, NextFunction } from 'express';
 import { json, urlencoded } from 'express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
-import { RequestIdMiddleware } from '@telink/core';
+import {
+  RequestIdMiddleware,
+  loadShedding,
+  markShuttingDown,
+} from '@telink/core';
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
@@ -14,8 +18,6 @@ async function bootstrap() {
   });
 
   // Trust the first proxy (Caddy / Cloudflare / reverse proxy).
-  // INestApplication doesn't expose .set directly; we reach the
-  // underlying Express instance via getHttpAdapter().
   const expressApp = app.getHttpAdapter().getInstance();
   if (typeof expressApp.set === 'function') {
     expressApp.set('trust proxy', 1);
@@ -23,11 +25,14 @@ async function bootstrap() {
 
   app.use(helmet());
 
-  // Request ID first, so it appears in logs of body parser failures too.
+  // Request ID first, so every downstream middleware / log includes it.
   const requestIdMiddleware = new RequestIdMiddleware();
   app.use((req: Request, res: Response, next: NextFunction) =>
     requestIdMiddleware.use(req, res, next),
   );
+
+  // Load shedding before body parser - reject early without reading body.
+  app.use(loadShedding);
 
   // Explicit body limits (JSON + urlencoded). Multipart handled by Multer.
   app.use(json({ limit: '1mb' }));
@@ -48,9 +53,19 @@ async function bootstrap() {
 
   app.enableShutdownHooks();
 
+  // Graceful drain: on SIGTERM/SIGINT, flip the flag so new requests get
+  // 503 while existing ones finish. Nest's own handler (from
+  // enableShutdownHooks) then calls app.close() and waits for in-flight.
+  const shutdown = (sig: string) => {
+    logger.log(`${sig} received - draining...`);
+    markShuttingDown();
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
+
   const port = parseInt(process.env.APP_PORT ?? '3000', 10);
   await app.listen(port, '0.0.0.0');
-  logger.log(`🚀 API listening on http://0.0.0.0:${port}`);
+  logger.log(` API listening on http://0.0.0.0:${port}`);
 }
 
 bootstrap().catch((e) => {

@@ -10,7 +10,7 @@ import {
   SecurityEventWriter,
   GeoService,
 } from '@telink/core';
-import { hash as argonHash, verify as argonVerify } from '@node-rs/argon2';
+import { passwordHash as argonHash, passwordVerify as argonVerify } from '@telink/core';
 import { createHmac, randomInt } from 'crypto';
 import { LockoutService } from './lockout.service';
 import { isDisposableEmail } from './security/disposable-emails';
