@@ -9,6 +9,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { BizErr, CurrentUser, JwtAuthGuard, JwtPayload } from '@telink/core';
 import { AuthService } from './auth.service';
 import {
@@ -18,12 +19,11 @@ import {
   SignupVerifyEmailDto,
 } from './dto';
 import { RequireStepUp, StepUpGuard } from './stepup.guard';
+
 function resolveClientIp(
   realIp: string | undefined,
   testIp: string | undefined,
 ): string | null {
-  // In test mode, x-test-ip overrides the real IP. This lets tests
-  // simulate logins from different networks. Never enabled in production.
   if (process.env.NODE_ENV === 'test' && testIp) return testIp;
   return realIp ?? null;
 }
@@ -33,6 +33,7 @@ export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Post('signup/start')
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
   @HttpCode(201)
   signupStart(@Body() dto: SignupStartDto, @Ip() ip: string) {
     return this.auth.signupStart(
@@ -45,18 +46,21 @@ export class AuthController {
   }
 
   @Post('signup/verify-email')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(201)
   signupVerifyEmail(@Body() dto: SignupVerifyEmailDto) {
     return this.auth.signupVerifyEmail(dto.signupId, dto.code);
   }
 
   @Post('signup/complete')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @HttpCode(201)
   signupComplete(@Body() dto: SignupCompleteDto) {
     return this.auth.signupComplete(dto);
   }
 
   @Post('login')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @HttpCode(200)
   login(
     @Body() dto: LoginDto,
@@ -73,6 +77,7 @@ export class AuthController {
   }
 
   @Post('refresh')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(200)
   async refresh(
     @Body() body: { refreshToken: string },
@@ -108,7 +113,9 @@ export class AuthController {
       throw e;
     }
   }
+
   @Post('password/change')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @HttpCode(200)
   @UseGuards(JwtAuthGuard)
   async changePassword(
@@ -127,7 +134,11 @@ export class AuthController {
         'Password must be at least 8 characters and contain a letter and a number',
       );
     }
-    return this.auth.changePassword(user.sub, body.currentPassword, body.newPassword);
+    return this.auth.changePassword(
+      user.sub,
+      body.currentPassword,
+      body.newPassword,
+    );
   }
 
   @Delete('account')
@@ -137,6 +148,7 @@ export class AuthController {
   async deleteAccount(@CurrentUser() user: JwtPayload) {
     await this.auth.deleteAccount(user.sub);
   }
+
   @Get('me')
   @UseGuards(JwtAuthGuard)
   me(@CurrentUser() user: JwtPayload) {

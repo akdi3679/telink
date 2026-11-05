@@ -1,5 +1,8 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Res } from '@nestjs/common';
+import { Response } from 'express';
 import { PrismaService, RedisService } from '@telink/core';
+
+const CHECK_TIMEOUT_MS = 2000;
 
 @Controller('health')
 export class HealthController {
@@ -14,7 +17,7 @@ export class HealthController {
   }
 
   @Get('ready')
-  async readiness() {
+  async readiness(@Res({ passthrough: true }) res: Response) {
     const checks: Record<
       string,
       { ok: boolean; latencyMs?: number; error?: string }
@@ -32,6 +35,7 @@ export class HealthController {
     );
 
     const allOk = Object.values(checks).every((c) => c.ok);
+    res.status(allOk ? 200 : 503);
     return { status: allOk ? 'ready' : 'degraded', checks };
   }
 
@@ -51,8 +55,17 @@ export class HealthController {
     out: Record<string, { ok: boolean; latencyMs?: number; error?: string }>,
   ) {
     const start = Date.now();
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      await fn();
+      await Promise.race([
+        fn(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error(`Check timed out after ${CHECK_TIMEOUT_MS}ms`)),
+            CHECK_TIMEOUT_MS,
+          );
+        }),
+      ]);
       out[name] = { ok: true, latencyMs: Date.now() - start };
     } catch (e) {
       out[name] = {
@@ -60,6 +73,8 @@ export class HealthController {
         error: (e as Error).message,
         latencyMs: Date.now() - start,
       };
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
 }

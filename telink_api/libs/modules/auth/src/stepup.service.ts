@@ -125,11 +125,19 @@ export class StepUpService {
     let elevated = false;
     let expiresAt: string | null = null;
     if (sessionId) {
-      const raw = await this.redis.client.get(`stepup:elevated:${sessionId}`);
-      if (raw) {
-        elevated = true;
-        const ttl = await this.redis.client.ttl(`stepup:elevated:${sessionId}`);
-        expiresAt = new Date(Date.now() + ttl * 1000).toISOString();
+      try {
+        const raw = await this.redis.client.get(`stepup:elevated:${sessionId}`);
+        if (raw) {
+          elevated = true;
+          const ttl = await this.redis.client.ttl(
+            `stepup:elevated:${sessionId}`,
+          );
+          expiresAt = new Date(Date.now() + ttl * 1000).toISOString();
+        }
+      } catch (e) {
+        this.logger.warn(
+          `stepup.status Redis error: ${(e as Error).message}`,
+        );
       }
     }
     return {
@@ -265,12 +273,15 @@ export class StepUpService {
    */
   async isElevated(sessionId: string | undefined): Promise<boolean> {
     if (!sessionId) return false;
-    const raw = await this.redis.client.get(`stepup:elevated:${sessionId}`);
-    if (!raw) return false;
     try {
+      const raw = await this.redis.client.get(`stepup:elevated:${sessionId}`);
+      if (!raw) return false;
       const data = JSON.parse(raw) as { userId: string };
       return !!data.userId;
-    } catch {
+    } catch (e) {
+      this.logger.error(
+        `stepup.isElevated Redis error (failing CLOSED): ${(e as Error).message}`,
+      );
       return false;
     }
   }

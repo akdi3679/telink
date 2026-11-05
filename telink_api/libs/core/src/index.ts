@@ -5,3 +5,4 @@ export * from './email';
 export * from './errors';
 export * from './security';
 export * from './geo';
+export * from './middleware/request-id.middleware';

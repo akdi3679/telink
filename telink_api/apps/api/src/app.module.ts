@@ -1,7 +1,7 @@
-﻿import { Module } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
+import { Module } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 
 import {
   AllExceptionsFilter,
@@ -26,10 +26,15 @@ import { HealthModule } from './health/health.module';
 
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: () => [
-        { name: 'short', ttl: 1000, limit: 10 },
-        { name: 'medium', ttl: 60_000, limit: 60 },
-      ],
+      useFactory: () => {
+        // Disabled in test mode so e2e suites can hit endpoints freely.
+        if (process.env.NODE_ENV === 'test') return [];
+        return [
+          { name: 'default', ttl: 60_000, limit: 100 },
+          { name: 'short', ttl: 1000, limit: 10 },
+          { name: 'medium', ttl: 60_000, limit: 60 },
+        ];
+      },
     }),
 
     CoreConfigModule,
@@ -47,6 +52,9 @@ import { HealthModule } from './health/health.module';
 
     HealthModule,
   ],
-  providers: [{ provide: APP_FILTER, useClass: AllExceptionsFilter }],
+  providers: [
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+  ],
 })
 export class AppModule {}
