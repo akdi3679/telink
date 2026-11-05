@@ -5,7 +5,9 @@ import { json, urlencoded } from 'express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import {
+  MetricsService,
   RequestIdMiddleware,
+  createMetricsMiddleware,
   loadShedding,
   markShuttingDown,
 } from '@telink/core';
@@ -31,7 +33,11 @@ async function bootstrap() {
     requestIdMiddleware.use(req, res, next),
   );
 
-  // Load shedding before body parser - reject early without reading body.
+  // Metrics — records request count + latency before any rejection.
+  const metricsService = app.get(MetricsService);
+  app.use(createMetricsMiddleware(metricsService));
+
+  // Load shedding before body parser — reject early without reading body.
   app.use(loadShedding);
 
   // Explicit body limits (JSON + urlencoded). Multipart handled by Multer.
@@ -54,10 +60,9 @@ async function bootstrap() {
   app.enableShutdownHooks();
 
   // Graceful drain: on SIGTERM/SIGINT, flip the flag so new requests get
-  // 503 while existing ones finish. Nest's own handler (from
-  // enableShutdownHooks) then calls app.close() and waits for in-flight.
-  const shutdown = (sig: string) => {
-    logger.log(`${sig} received - draining...`);
+  // 503 while existing ones finish.
+  const shutdown = (sig: string): void => {
+    logger.log(`${sig} received — draining...`);
     markShuttingDown();
   };
   process.on('SIGTERM', () => shutdown('SIGTERM'));
@@ -65,7 +70,7 @@ async function bootstrap() {
 
   const port = parseInt(process.env.APP_PORT ?? '3000', 10);
   await app.listen(port, '0.0.0.0');
-  logger.log(` API listening on http://0.0.0.0:${port}`);
+  logger.log(`🚀 API listening on http://0.0.0.0:${port}`);
 }
 
 bootstrap().catch((e) => {

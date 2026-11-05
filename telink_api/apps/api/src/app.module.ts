@@ -11,6 +11,7 @@ import {
   EmailModule,
   SecurityModule,
   GeoModule,
+  MetricsModule,
 } from '@telink/core';
 import { AuthModule } from '@telink/modules/auth';
 import { UsersModule } from '@telink/modules/users';
@@ -43,7 +44,7 @@ import { HealthModule } from './health/health.module';
     EmailModule,
     SecurityModule,
     GeoModule,
-
+    MetricsModule,
     AuthModule,
     UsersModule,
     NetworkModule,

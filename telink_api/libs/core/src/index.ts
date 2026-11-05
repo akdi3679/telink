@@ -6,3 +6,4 @@ export * from './errors';
 export * from './security';
 export * from './geo';
 export * from './middleware';
+export * from './metrics';

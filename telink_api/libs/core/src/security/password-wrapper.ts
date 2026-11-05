@@ -58,3 +58,7 @@ export async function passwordVerify(
     release();
   }
 }
+
+export function getArgon2State(): { active: number; queued: number } {
+  return { active, queued: waiters.length };
+}
