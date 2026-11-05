@@ -15,7 +15,7 @@ import type {
   AuthenticationResponseJSON,
   RegistrationResponseJSON,
 } from '@simplewebauthn/types';
-import { BizErr, CurrentUser, JwtAuthGuard, JwtPayload } from '@telink/core';
+import { BizErr, CurrentUser, JwtAuthGuard, JwtPayload, SameDeviceGuard } from '@telink/core';
 import { AuthService } from './auth.service';
 import { PasskeyService } from './passkey.service';
 import { RequireStepUp, StepUpGuard } from './stepup.guard';
@@ -38,7 +38,7 @@ export class PasskeyController {
   }
 
   @Post('register/finish')
-  @UseGuards(JwtAuthGuard, StepUpGuard)
+  @UseGuards(JwtAuthGuard, SameDeviceGuard, StepUpGuard)
   @RequireStepUp()
   @HttpCode(200)
   finishRegister(
@@ -89,7 +89,7 @@ export class PasskeyController {
   }
 
   @Delete(':id')
-  @UseGuards(JwtAuthGuard, StepUpGuard)
+  @UseGuards(JwtAuthGuard, SameDeviceGuard, StepUpGuard)
   @RequireStepUp()
   @HttpCode(200)
   remove(

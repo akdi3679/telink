@@ -6,7 +6,7 @@ import {
   ParseUUIDPipe,
   UseGuards,
 } from '@nestjs/common';
-import { CurrentUser, JwtAuthGuard, JwtPayload, TokenService } from '@telink/core';
+import { CurrentUser, JwtAuthGuard, JwtPayload, SameDeviceGuard, TokenService } from '@telink/core';
 import { RequireStepUp, StepUpGuard } from './stepup.guard';
 
 @Controller('auth/sessions')
@@ -20,7 +20,7 @@ export class SessionsController {
   }
 
   @Delete()
-  @UseGuards(StepUpGuard)
+  @UseGuards(SameDeviceGuard, StepUpGuard)
   @RequireStepUp()
   revokeOthers(@CurrentUser() user: JwtPayload) {
     return this.tokens.revokeAllExcept(
@@ -31,6 +31,7 @@ export class SessionsController {
   }
 
   @Delete(':id')
+  @UseGuards(SameDeviceGuard)
   revoke(
     @CurrentUser() user: JwtPayload,
     @Param('id', new ParseUUIDPipe()) id: string,

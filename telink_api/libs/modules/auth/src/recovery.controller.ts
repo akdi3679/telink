@@ -13,6 +13,7 @@ import {
   CurrentUser,
   JwtAuthGuard,
   JwtPayload,
+  SameDeviceGuard,
 } from '@telink/core';
 import { RecoveryService } from './recovery.service';
 import { RequireStepUp, StepUpGuard } from './stepup.guard';
@@ -24,7 +25,7 @@ export class RecoveryController {
   // ── Authenticated: manage codes ───────────────────────────
 
   @Post('generate')
-  @UseGuards(JwtAuthGuard, StepUpGuard)
+  @UseGuards(JwtAuthGuard, SameDeviceGuard, StepUpGuard)
   @RequireStepUp()
   @HttpCode(200)
   generate(@CurrentUser() user: JwtPayload) {

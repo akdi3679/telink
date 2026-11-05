@@ -11,7 +11,6 @@ import '../../features/auth/presentation/pages/signup_otp_page.dart';
 import '../../features/auth/presentation/pages/signup_password_page.dart';
 import '../../features/auth/presentation/pages/signup_profile_page.dart';
 import '../../features/profile/presentation/pages/profile_edit_page.dart';
-import '../../features/profile/presentation/pages/passkeys_page.dart';
 import '../../features/profile/presentation/pages/recovery_codes_page.dart';
 import '../../features/profile/presentation/pages/bio_verification_page.dart';
 import '../../features/profile/presentation/pages/security_questions_page.dart';
@@ -89,9 +88,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
           path: Routes.profileEdit,
           builder: (_, __) => const ProfileEditPage()),
-      GoRoute(
-          path: Routes.profilePasskeys,
-          builder: (_, __) => const PasskeysPage()),
       GoRoute(
           path: Routes.profileRecovery,
           builder: (_, __) => const RecoveryCodesPage()),
