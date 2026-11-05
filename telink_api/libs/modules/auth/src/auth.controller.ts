@@ -10,7 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { BizErr, CurrentUser, JwtAuthGuard, JwtPayload } from '@telink/core';
+import { BizErr, CurrentUser, JwtAuthGuard, JwtPayload, SameDeviceGuard } from '@telink/core';
 import { AuthService } from './auth.service';
 import {
   LoginDto,
@@ -117,7 +117,7 @@ export class AuthController {
   @Post('password/change')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @HttpCode(200)
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, SameDeviceGuard)
   async changePassword(
     @CurrentUser() user: JwtPayload,
     @Body() body: { currentPassword: string; newPassword: string },
@@ -143,7 +143,7 @@ export class AuthController {
 
   @Delete('account')
   @HttpCode(204)
-  @UseGuards(JwtAuthGuard, StepUpGuard)
+  @UseGuards(JwtAuthGuard, SameDeviceGuard, StepUpGuard)
   @RequireStepUp()
   async deleteAccount(@CurrentUser() user: JwtPayload) {
     await this.auth.deleteAccount(user.sub);

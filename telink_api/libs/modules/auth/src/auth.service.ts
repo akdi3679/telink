@@ -530,6 +530,16 @@ export class AuthService {
     });
     if (!user) throw BizErr.NotFound('User');
 
+    // Preserve the ORIGINAL device that logged in, NOT the request header.
+    // If an attacker steals the refresh token and refreshes from another
+    // device, they get a JWT whose deviceId = victim's device. Sensitive
+    // actions on that token will still 403 with device mismatch.
+    const originalSession = await this.prisma.session.findUnique({
+      where: { id: rotated.sessionId },
+      select: { deviceId: true },
+    });
+    const originalDeviceId = originalSession?.deviceId ?? null;
+
     const accessToken = await this.jwt.signAsync(
       {
         sub: user.id,
@@ -538,6 +548,7 @@ export class AuthService {
         profileRole: user.profile?.role ?? null,
         scope: 'access',
         sessionId: rotated.sessionId,
+        deviceId: originalDeviceId,
       },
       { expiresIn: '15m' },
     );
@@ -665,6 +676,7 @@ export class AuthService {
         profileRole,
         scope: 'access',
         sessionId: issued.sessionId,
+        deviceId: this.normalizeDeviceId(ctx?.deviceId),
       },
       { expiresIn: '15m' },
     );

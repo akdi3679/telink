@@ -12,3 +12,4 @@ export * from './dpop.service';
 export * from './dpop.decorator';export * from './allow-signup-scope.decorator';
 export * from './play-integrity.service';
 export * from './password-wrapper';
+export * from './same-device.guard';
