@@ -1,4 +1,4 @@
-/**
+﻿/**
  * OidcService - owns the oidc-provider instance.
  *
  * Provider state is stored in Postgres via OidcPrismaAdapter.
@@ -26,6 +26,10 @@ export class OidcService implements OnModuleDestroy {
       this.config.get<string>('OIDC_ISSUER') ??
       `${this.config.get<string>('APP_URL') ?? 'http://localhost:3000'}/oidc`;
 
+    const bffRedirect =
+      this.config.get<string>('OIDC_BFF_REDIRECT_URI') ??
+      `${this.config.get<string>('APP_URL') ?? 'http://localhost:3000'}/bff/auth/callback`;
+
     this.provider = new Provider(issuer, {
       adapter: (name: string) => new OidcPrismaAdapter(this.prisma, name),
       jwks: this.signingKeys.getJwks(),
@@ -35,7 +39,7 @@ export class OidcService implements OnModuleDestroy {
           client_secret:
             this.config.get<string>('OIDC_BFF_SECRET') ??
             'dev-only-bff-secret-change-me',
-          redirect_uris: [],
+          redirect_uris: [bffRedirect],
           grant_types: ['authorization_code', 'refresh_token'],
           response_types: ['code'],
           token_endpoint_auth_method: 'client_secret_post',

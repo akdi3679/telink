@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+﻿import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
@@ -16,6 +16,7 @@ import { AuthModule } from '@telink/modules/auth';
 import { UsersModule } from '@telink/modules/users';
 import { NetworkModule } from '@telink/modules/network';
 import { OidcModule } from '@telink/modules/oidc';
+import { BffModule } from '@telink/modules/bff';
 
 import { HealthModule } from './health/health.module';
 
@@ -42,6 +43,7 @@ import { HealthModule } from './health/health.module';
     UsersModule,
     NetworkModule,
     OidcModule,
+    BffModule,
 
     HealthModule,
   ],

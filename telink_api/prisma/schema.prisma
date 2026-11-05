@@ -132,6 +132,7 @@ model Session {
   geoLng        Decimal?  @map("geo_lng") @db.Decimal(9, 6)
   geoSource     String?   @map("geo_source") // ip | none
   dpopPublicKeyJwk Json? @map("dpop_public_key_jwk")
+  oidcSub       String?   @map("oidc_sub")  // set when session was created via BFF/OIDC
   lastSeenAt    DateTime  @default(now()) @map("last_seen_at")
   expiresAt     DateTime  @map("expires_at")
   revokedAt     DateTime? @map("revoked_at")

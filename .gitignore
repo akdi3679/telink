@@ -30,3 +30,8 @@ Thumbs.db
 # Local data - ANCHORED TO REPO ROOT ONLY
 /data/
 *.mmdb
+
+# Diagnostic artifacts
+task5-dump.txt
+*.bak-*
+*.stray-*
