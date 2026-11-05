@@ -1,4 +1,4 @@
-export * from './token.service';
+﻿export * from './token.service';
 export * from './security-event-writer.service';
 export * from './security-event.service';
 export * from './security.module';
@@ -10,3 +10,4 @@ export * from './crypto.service';
 export * from './medical-crypto.service';
 export * from './dpop.service';
 export * from './dpop.decorator';export * from './allow-signup-scope.decorator';
+export * from './play-integrity.service';

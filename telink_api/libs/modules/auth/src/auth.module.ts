@@ -14,6 +14,8 @@ import { SignupChallengeService } from './signup-challenge.service';
 import { SignupChallengeController } from './signup-challenge.controller';
 import { StepUpGuard } from './stepup.guard';
 import { LoginHistoryController } from './login-history.controller';
+import { PlayIntegrityController } from './play-integrity.controller';
+import { PlayIntegrityService } from '@telink/core';
 
 @Module({
   controllers: [SignupChallengeController, 
@@ -24,6 +26,7 @@ import { LoginHistoryController } from './login-history.controller';
     RecoveryController,
     StepUpController,
     LoginHistoryController,
+    PlayIntegrityController,
   ],
   providers: [SignupChallengeService, 
     AuthService,
@@ -32,6 +35,7 @@ import { LoginHistoryController } from './login-history.controller';
     RecoveryService,
     StepUpService,
     StepUpGuard,
+    PlayIntegrityService,
   ],
   exports: [
     AuthService,
