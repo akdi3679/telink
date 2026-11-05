@@ -23,6 +23,8 @@ export class OidcPrismaAdapter {
     private readonly modelName: string,
   ) {}
 
+  private logger = new (require('@nestjs/common').Logger)('OidcPrismaAdapter');
+
   async upsert(
     id: string,
     payload: Record<string, unknown>,
@@ -37,7 +39,8 @@ export class OidcPrismaAdapter {
     const userCode = (payload['userCode'] as string | undefined) ?? null;
     const uid = (payload['uid'] as string | undefined) ?? null;
 
-    await this.prisma.oidcPayload.upsert({
+    try {
+      await this.prisma.oidcPayload.upsert({
       where: { id_modelName: { id, modelName: this.modelName } },
       update: {
         payload: payload as object,
@@ -55,7 +58,14 @@ export class OidcPrismaAdapter {
         userCode,
         uid,
       },
-    });
+      });
+      if (this.modelName === 'Session') {
+        this.logger.log(`Session upserted: ${id.slice(0, 8)}... (${payload['accountId'] ?? 'no-account'})`);
+      }
+    } catch (e) {
+      this.logger.error(`upsert failed for ${this.modelName} ${id.slice(0, 8)}...: ${(e as Error).message}`);
+      throw e;
+    }
   }
 
   async find(id: string): Promise<Record<string, unknown> | undefined> {
