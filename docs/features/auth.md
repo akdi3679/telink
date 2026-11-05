@@ -1810,6 +1810,9 @@ envelope encryption (AWS KMS or HashiCorp Vault) - see Phase 16.
 
 ## 11. Changelog
 
+- **2026-11-05** — Task 6 Slice 2 (BFF working flow). PKCE begin + interaction dispatch + code exchange + session JWT. End-to-end verified: `POST /bff/auth/begin` → oidc-provider devInteractions login → consent → `/bff/auth/callback` → `BFF token exchange complete` → `/auth/me` returns full user. Custom branded UI deferred (fork loop); devInteractions works correctly. `findAccount` accepts id/email/phone. `OIDC_MODE=legacy|bff|both` guard works. Files: `pkce.service.ts`, `bff-auth.service.ts`, `bff-auth.controller.ts`, `interaction-html.ts`, `bff-enabled.guard.ts`, `interact-complete.dto.ts`.
+- **2026-11-04** — Task 6 Slice 1 (BFF scaffolding). `OIDC_MODE` flag + `OIDC_BFF_REDIRECT_URI` env + `Session.oidcSub` column + `BffModule` with `GET /bff/status`. No behavior change — `/auth/*` untouched. Flag can be flipped in `.env` + restart.
+- **2026-11-05** — Task 5 (Play Integrity). Server-side JWT verification of Android Play Integrity tokens + 7 unit tests covering every rejection branch. Endpoint: `POST /auth/integrity/verify`. Real Google token test deferred to when Play Console + published APK exist. New env: `ANDROID_PACKAGE_NAME`.
 - **2026-11-03** — Session 3e: Mobile passkeys (native). Adds `webauthn_client_io.dart` using `passkeys ^2.23.0` (Android Credential Manager / iOS ASAuthorization). `webauthn_client.dart` now conditionally exports web OR io. `isSupported` static getter replaces the `kIsWeb` guard in `passkeys_page.dart` and `login_page.dart`. Server `PasskeyService` accepts an origin array via `WEBAUTHN_ORIGIN_EXTRA` — needed because Android wraps the ceremony with `android:apk-key-hash:<base64url-sha256-of-cert>` origin. New env var. Existing passkey e2e still green (6/6). Not yet validated on real phone (pending keystore setup).
 - **2026-11-02** â€” Session 3d: Mobile DPoP (real). Replaces `dpop_client_stub.dart` (always returned null) with a real ES256 client. Uses pointycastle for raw R||S signing and flutter_secure_storage for the private scalar. `DioClient` now registers the public JWK via `POST /auth/dpop/register` once per access token, then signs every non-exempt request. `DPOP_ENFORCED=true` is now safe for mobile. Tests: `test/dpop_client_io_test.dart` (3). No backend changes.
 
@@ -2079,3 +2082,153 @@ receive it. Single-origin setups are wrapped into a 1-element array.
 - `flutter analyze` â€” clean
 - `pnpm test:e2e -- passkey` â€” 6/6 pass
 - **On-device test deferred** â€” pending keystore setup
+
+
+## 9.14 Play Integrity (Task 5) — server verification
+
+> Implemented 2026-11-05. Server-side verification of Android Play
+> Integrity tokens. Real-token end-to-end deferred until Play Console
+> account + published APK exist.
+
+### What ships
+
+- `PlayIntegrityService` in `libs/core/src/security/play-integrity.service.ts`
+- `POST /auth/integrity/verify` (public — no JWT required)
+- 7 unit tests covering every rejection branch
+
+### Verification sequence
+
+1. Decode JWT header → get `kid`
+2. Fetch Google's public key from `https://www.googleapis.com/oauth2/v3/certs` (24h cache)
+3. `jose.jwtVerify` with that key
+4. `iss === 'https://playintegrity.googleapis.com/'`
+5. `packageName === process.env.ANDROID_PACKAGE_NAME`
+6. `requestDetails.timestampMillis` within 5 minutes
+7. `requestDetails.nonce === expectedNonce`
+8. Redis `SET NX pi:nonce:{nonce}` (300s TTL) — replay guard
+9. Extract `deviceIntegrity.deviceRecognitionVerdict[]`
+
+### Rejection codes
+
+`TOKEN_MALFORMED`, `SIGNATURE_INVALID`, `ISSUER_MISMATCH`,
+`PACKAGE_MISMATCH`, `TOKEN_EXPIRED`, `NONCE_REQUIRED`,
+`NONCE_MISMATCH`, `NONCE_REPLAY`
+
+### Verified
+
+- `pnpm test play-integrity` — 7/7 pass
+- `POST /auth/integrity/verify {}` → 400 "token and nonce are required"
+
+### Deferred
+
+Real Google token: needs Play Console ($25) + APK on Internal Testing + certified device.
+Dev-time alternatives: KeyAttestation app (5 min offline), Play Integrity API Checker app.
+
+### Config
+
+| Env var | Purpose | Default |
+|---|---|---|
+| `ANDROID_PACKAGE_NAME` | Expected package name | `com.example.telink_app` |
+
+## 10.1 BFF migration — Slice 1 (scaffolding)
+
+> Implemented 2026-11-04. No behavior change. Prepares the ground for
+> the BFF OIDC flow while keeping `/auth/*` untouched.
+
+### What ships
+
+- `OIDC_MODE` flag (`legacy` | `bff` | `both`) — default `legacy`
+- `OIDC_BFF_REDIRECT_URI` env — passed into oidc-provider `clients[0].redirect_uris`
+- `Session.oidcSub` — nullable text column (set only by BFF in Slice 2)
+- `BffModule` with `GET /bff/status` → `{ mode, bffEnabled, issuer }`
+
+### Files
+
+`libs/modules/bff/src/{bff.module.ts, bff.service.ts, bff.controller.ts, index.ts}`
+`libs/modules/oidc/src/oidc.service.ts` — `redirect_uris: [bffRedirect]`
+`prisma/schema.prisma` — `Session.oidcSub`
+
+### Verified
+
+- `GET /bff/status` → `{"mode":"legacy","bffEnabled":false,...}`
+- `GET /oidc/.well-known/openid-configuration` still returns discovery
+- `POST /auth/login` unchanged (regression-safe)
+- `OIDC_MODE=bff` → `bffEnabled: true`; revert → false
+
+### Rollback
+
+`OIDC_MODE=legacy` + restart. Zero data migration needed — `oidcSub` nullable, unused in legacy.
+
+## 10.2 BFF working flow — Slice 2 (PKCE + interaction + token exchange)
+
+> Implemented 2026-11-05. Full OIDC authorization-code + PKCE flow,
+> end-to-end. Uses oidc-provider's built-in `devInteractions` for the
+> login/consent UI (custom branded UI is a deferred optimization).
+
+### Endpoints
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| `POST` | `/bff/auth/begin` | no | Generate PKCE + state → `{ authUrl, state }` |
+| `GET` | `/bff/auth/interact/:uid` | no | Interaction dispatch (login form / consent auto-approve) |
+| `POST` | `/bff/auth/interact/:uid` | no | Login form submit |
+| `GET` | `/bff/auth/callback` | no | Authorization code → token exchange → issue session JWT |
+
+All routes behind `BffEnabledGuard` — return 404 when `OIDC_MODE=legacy`.
+
+### Flow
+
+POST /bff/auth/begin → { authUrl, state }
+
+Open authUrl → /oidc/auth → redirect to /interaction/{uid}
+
+oidc-provider devInteractions login (enter email) → consent → Continue
+
+Redirect to /bff/auth/callback?code=...&state=...
+
+Server: GET /oidc/token with client_secret + code + code_verifier
+
+id_token.sub → AuthService.issueTokensForUser(sub)
+
+Session.oidcSub = sub
+
+Response: token page (or redirect via OIDC_BFF_APP_REDIRECT)
+
+### Files
+
+`libs/modules/bff/src/auth/{pkce.service.ts, bff-auth.service.ts, bff-auth.controller.ts, interaction-html.ts}`
+`libs/modules/bff/src/guards/bff-enabled.guard.ts`
+`libs/modules/bff/src/dto/interact-complete.dto.ts`
+`libs/modules/oidc/src/oidc.service.ts` — `findAccount` (accepts id/email/phone), `interactions.url`, `getProvider`, `interactionDetails`, `interactionFinished`, `ttl.Grant/Session/Interaction`
+`libs/modules/oidc/src/oidc-prisma.adapter.ts` — Session upsert logging
+
+### Security properties
+
+- **PKCE required** — verifier in Redis (5min TTL, single-use)
+- **State anti-CSRF** — 32-byte random, single-use
+- **Session isolation** — OIDC session separate, linked via `Session.oidcSub`
+- **DPoP compatible** — session JWT issued by `TokenService`, works with `/auth/me`
+- **Kill switch** — `OIDC_MODE=legacy` → all `/bff/auth/*` return 404
+
+### Verified end-to-end
+
+1. `POST /bff/auth/begin` → authUrl
+2. Browser → devInteractions login (email `kadiexperience3@gmail.com`) → consent → Continue
+3. `/bff/auth/callback?code=...` → token page with access + refresh tokens
+4. Backend: `BFF token exchange complete for 8b78a0b8... (session aac04006...)`
+5. `Invoke-RestMethod /auth/me -Headers @{ Authorization = "Bearer <token>" }` → full user + profile
+6. JWT decodes to `{sub: 8b78a0b8..., sessionId: aac04006...}` — matches server log
+
+### Known deferrals (non-blocking)
+
+- **Custom branded login UI** — our handler loops in this fork; `devInteractions` works correctly. Fix path: NestJS body-parser conflict on `/bff/auth/interact/*`. Deferred as Slice 2c.
+- **`ttl.Grant` warning** — cosmetic, oidc-provider default. Add `Grant: 14*24*60*60` to `ttl` block to silence.
+- **`already parsed request body` warning** — harmless in devInteractions mode.
+
+### Config
+
+| Env var | Purpose | Default |
+|---|---|---|
+| `OIDC_MODE` | `legacy` / `bff` / `both` | `legacy` |
+| `OIDC_BFF_REDIRECT_URI` | OIDC redirect_uri | `http://localhost:3000/bff/auth/callback` |
+| `OIDC_BFF_APP_REDIRECT` | If set, redirect to app after callback (URL params) | empty (show token page) |
