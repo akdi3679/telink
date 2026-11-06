@@ -8,6 +8,7 @@ import {
   TokenService,
   SecurityEventWriter,
   GeoService,
+  RedisService,
 } from '@telink/core';
 import { LockoutService } from './lockout.service';
 import { SignupChallengeService } from './signup-challenge.service';
@@ -45,6 +46,7 @@ describe('AuthService', () => {
         count: jest.fn(),
         create: jest.fn(),
         findUnique: jest.fn(),
+        findFirst: jest.fn().mockResolvedValue(null),
         update: jest.fn(),
         delete: jest.fn(),
       },
@@ -94,6 +96,13 @@ describe('AuthService', () => {
       recordSuccess: jest.fn().mockResolvedValue(undefined),
     };
 
+    const redis = {
+      client: {
+        incr: jest.fn().mockResolvedValue(1),
+        expire: jest.fn().mockResolvedValue(1),
+      },
+    };
+
     const moduleRef = await Test.createTestingModule({
       providers: [
         AuthService,
@@ -104,7 +113,7 @@ describe('AuthService', () => {
         { provide: TokenService, useValue: tokens },
         { provide: SecurityEventWriter, useValue: events },
         { provide: GeoService, useValue: geo },
-        { provide: GeoService, useValue: geo },
+        { provide: RedisService, useValue: redis },
         { provide: LockoutService, useValue: lockout },
         {
           provide: SignupChallengeService,
@@ -131,7 +140,7 @@ describe('AuthService', () => {
 
       const result = await service.signupStart('+21612345678', 'a@b.com');
 
-      expect(result).toEqual({ signupId: 'p-1' });
+      expect(result).toMatchObject({ signupId: 'p-1' });
       expect(email.send).toHaveBeenCalledTimes(1);
       const [to, subject, body] = email.send.mock.calls[0];
       expect(to).toBe('a@b.com');

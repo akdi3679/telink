@@ -10,7 +10,7 @@ import {
   SecurityEventWriter,
   TokenService,
 } from '@telink/core';
-import { hash as argonHash, verify as argonVerify } from '@node-rs/argon2';
+import { passwordHash as argonHash, passwordVerify as argonVerify } from '@telink/core';
 import { randomInt } from 'crypto';
 import { AuthService } from './auth.service';
 import {

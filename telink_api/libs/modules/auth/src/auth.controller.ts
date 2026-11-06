@@ -7,15 +7,25 @@ import {
   HttpCode,
   Ip,
   Post,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { BizErr, CurrentUser, JwtAuthGuard, JwtPayload, SameDeviceGuard } from '@telink/core';
-import { AuthService } from './auth.service';
+import { Request } from 'express';
+import {
+  BizErr,
+  CurrentUser,
+  JwtAuthGuard,
+  JwtPayload,
+  SameDeviceGuard,
+} from '@telink/core';
+import { AuthService, DeviceMetadata } from './auth.service';
 import {
   LoginDto,
   SignupCompleteDto,
+  SignupSetPasswordDto,
   SignupStartDto,
+  SignupVerifyCodeDto,
   SignupVerifyEmailDto,
 } from './dto';
 import { RequireStepUp, StepUpGuard } from './stepup.guard';
@@ -28,22 +38,100 @@ function resolveClientIp(
   return realIp ?? null;
 }
 
+function headerString(
+  h: string | string[] | undefined,
+): string | null {
+  if (typeof h === 'string') return h;
+  if (Array.isArray(h) && h.length > 0) return h[0];
+  return null;
+}
+
+function deviceMetadataFromReq(req: Request): DeviceMetadata {
+  const h = req.headers as Record<string, string | string[] | undefined>;
+  return {
+    deviceId: headerString(h['x-device-id']),
+    deviceModel: headerString(h['x-device-model']),
+    osName: headerString(h['x-os-name']),
+    osVersion: headerString(h['x-os-version']),
+    appVersion: headerString(h['x-app-version']),
+    deviceName: headerString(h['x-device-name']),
+    userAgent: headerString(h['user-agent']),
+  };
+}
+
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
+  // ── Signup (new 4-step flow) ──────────────────────────────
+
   @Post('signup/start')
   @Throttle({ default: { limit: 3, ttl: 60_000 } })
   @HttpCode(201)
-  signupStart(@Body() dto: SignupStartDto, @Ip() ip: string) {
+  signupStart(
+    @Body() dto: SignupStartDto,
+    @Ip() ip: string,
+    @Headers('x-test-ip') testIp: string | undefined,
+    @Req() req: Request,
+  ) {
     return this.auth.signupStart(
       dto.phone,
       dto.email,
       dto.challengeId,
       dto.solution,
-      ip ?? null,
+      {
+        ...deviceMetadataFromReq(req),
+        ip: resolveClientIp(ip, testIp),
+      },
     );
   }
+
+  @Post('signup/verify-code')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(201)
+  signupVerifyCode(
+    @Body() dto: SignupVerifyCodeDto,
+    @Ip() ip: string,
+    @Req() req: Request,
+  ) {
+    return this.auth.signupVerifyCode(dto.signupId, dto.code, {
+      ...deviceMetadataFromReq(req),
+      ip: ip ?? null,
+    });
+  }
+
+  @Post('signup/set-password')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @HttpCode(201)
+  signupSetPassword(
+    @Body() dto: SignupSetPasswordDto,
+    @Ip() ip: string,
+    @Req() req: Request,
+  ) {
+    return this.auth.signupSetPassword(dto.signupToken, dto.password, {
+      ...deviceMetadataFromReq(req),
+      ip: ip ?? null,
+    });
+  }
+
+  @Post('signup/resend-code')
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @HttpCode(200)
+  signupResendCode(
+    @Body() body: { signupId: string },
+    @Ip() ip: string,
+    @Req() req: Request,
+  ) {
+    if (!body?.signupId) {
+      throw BizErr.BadRequest('signupId is required');
+    }
+    return this.auth.signupResendCode(body.signupId, {
+      ...deviceMetadataFromReq(req),
+      ip: ip ?? null,
+    });
+  }
+
+  // ── Signup (legacy — kept for backward compat) ────────────
 
   @Post('signup/verify-email')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
@@ -59,19 +147,19 @@ export class AuthController {
     return this.auth.signupComplete(dto);
   }
 
+  // ── Login / refresh ───────────────────────────────────────
+
   @Post('login')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @HttpCode(200)
   login(
     @Body() dto: LoginDto,
-    @Headers('user-agent') userAgent?: string,
-    @Headers('x-device-id') deviceId?: string,
-    @Headers('x-test-ip') testIp?: string,
-    @Ip() ip?: string,
+    @Ip() ip: string,
+    @Headers('x-test-ip') testIp: string | undefined,
+    @Req() req: Request,
   ) {
     return this.auth.login(dto.identifier, dto.password, {
-      userAgent: userAgent ?? null,
-      deviceId: deviceId ?? null,
+      ...deviceMetadataFromReq(req),
       ip: resolveClientIp(ip, testIp),
     });
   }
@@ -81,17 +169,15 @@ export class AuthController {
   @HttpCode(200)
   async refresh(
     @Body() body: { refreshToken: string },
-    @Headers('user-agent') userAgent?: string,
-    @Headers('x-device-id') deviceId?: string,
-    @Ip() ip?: string,
+    @Ip() ip: string,
+    @Req() req: Request,
   ) {
     if (!body?.refreshToken) {
       throw BizErr.BadRequest('refreshToken is required');
     }
     try {
       return await this.auth.refresh(body.refreshToken, {
-        userAgent: userAgent ?? null,
-        deviceId: deviceId ?? null,
+        ...deviceMetadataFromReq(req),
         ip: ip ?? null,
       });
     } catch (e) {
@@ -113,6 +199,8 @@ export class AuthController {
       throw e;
     }
   }
+
+  // ── Session ───────────────────────────────────────────────
 
   @Post('password/change')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })

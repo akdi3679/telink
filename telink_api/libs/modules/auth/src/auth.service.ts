@@ -9,15 +9,16 @@ import {
   TokenService,
   SecurityEventWriter,
   GeoService,
+  RedisService,
+  passwordHash as argonHash,
+  passwordVerify as argonVerify,
 } from '@telink/core';
-import { passwordHash as argonHash, passwordVerify as argonVerify } from '@telink/core';
-import { createHmac, randomInt } from 'crypto';
+import { createHmac, randomInt, randomUUID } from 'crypto';
 import { LockoutService } from './lockout.service';
 import { isDisposableEmail } from './security/disposable-emails';
 import { parsePhoneNumber } from 'libphonenumber-js';
 import { SignupChallengeService } from './signup-challenge.service';
 import { isCommonPassword } from './security/common-passwords';
-import { randomUUID } from 'crypto';
 import {
   SIGNUP_CODE_TTL_MS,
   SIGNUP_TOKEN_TTL_S,
@@ -33,12 +34,21 @@ interface SignupTokenPayload {
   scope: 'signup';
   email: string;
   phone: string;
+  deviceId?: string | null;
 }
 
-export interface LoginContext {
+export interface DeviceMetadata {
   deviceId?: string | null;
-  ip?: string | null;
   userAgent?: string | null;
+  deviceModel?: string | null;
+  osName?: string | null;
+  osVersion?: string | null;
+  appVersion?: string | null;
+  deviceName?: string | null;
+}
+
+export interface LoginContext extends DeviceMetadata {
+  ip?: string | null;
   geoCity?: string | null;
   geoCountry?: string | null;
   geoLat?: number | null;
@@ -58,6 +68,7 @@ export class AuthService {
     private readonly lockout: LockoutService,
     private readonly pow: SignupChallengeService,
     private readonly geo: GeoService,
+    private readonly redis: RedisService,
     @Inject(EMAIL_SENDER) private readonly email: EmailSender,
   ) {}
 
@@ -78,18 +89,33 @@ export class AuthService {
     return String(randomInt(0, 1_000_000)).padStart(6, '0');
   }
 
-  // ── Signup ──────────────────────────────────────────────────
+  private async sendOtpEmail(
+    to: string,
+    code: string,
+    subject: string,
+  ): Promise<void> {
+    await this.email.send(
+      to,
+      subject,
+      `Hi,\n\nYour Telink verification code is: ${code}\n\n` +
+        `This code expires in 10 minutes.\n\n` +
+        `If you did not request this, you can ignore this email.\n\n- Telink`,
+    );
+  }
+
+  // ── Signup: start ─────────────────────────────────────────
   async signupStart(
     phone: string,
     email: string,
     challengeId?: string,
     solution?: string,
-    ip?: string | null,
+    ctx: LoginContext = {},
   ) {
     const normalizedPhone = phone.trim();
     const normalizedEmail = email.trim().toLowerCase();
+    const ip = ctx.ip ?? null;
 
-    // 0. Proof-of-work (skipped only when POW_ENFORCED=false)
+    // 0. Proof-of-work
     const powEnforced = process.env.POW_ENFORCED === 'true';
     if (powEnforced) {
       if (!challengeId || !solution) {
@@ -102,98 +128,441 @@ export class AuthService {
         await this.events.write({
           userId: null,
           action: 'auth.signup.pow_failed',
-          ip: ip ?? null,
+          ip,
           details: { reason: v.reason },
         });
         throw BizErr.BadRequest(`Proof-of-work failed: ${v.reason}`);
       }
     }
 
-    // 1. Disposable email blocklist — clear policy error, not enumeration
+    // 1. Disposable email
     if (isDisposableEmail(normalizedEmail)) {
       throw BizErr.BadRequest(
         'Disposable email addresses are not allowed. Use a permanent email.',
       );
     }
 
-    // 2. Rate limit per email (prevents spam of the send-code endpoint)
-    const recent = await this.prisma.pendingSignup.count({
+    // 2. Per-email rate limit
+    const recentEmail = await this.prisma.pendingSignup.count({
       where: {
         email: normalizedEmail,
         createdAt: { gt: new Date(Date.now() - SIGNUP_RATE_WINDOW_MS) },
       },
     });
-    if (recent >= SIGNUP_RATE_LIMIT_PER_EMAIL) {
+    if (recentEmail >= SIGNUP_RATE_LIMIT_PER_EMAIL) {
       throw BizErr.TooManyRequests('Too many signup attempts. Try again later.');
     }
 
-    // 3. Check for existing account — DO NOT leak existence via error.
-    //    If either phone or email is already registered, return a fake
-    //    signupId with the same response shape. The attacker cannot
-    //    distinguish this from a genuine new signup.
+    // 3. Per-phone rate limit
+    const recentPhone = await this.prisma.pendingSignup.count({
+      where: {
+        phone: normalizedPhone,
+        createdAt: { gt: new Date(Date.now() - SIGNUP_RATE_WINDOW_MS) },
+      },
+    });
+    if (recentPhone >= SIGNUP_RATE_LIMIT_PER_EMAIL) {
+      throw BizErr.TooManyRequests(
+        'Too many signup attempts for this phone. Try again later.',
+      );
+    }
+
+    // 4. Per-IP rate limit (Redis, fail open)
+    if (ip) {
+      try {
+        const ipKey = `signup:ip:${ip}`;
+        const ipCount = await this.redis.client.incr(ipKey);
+        if (ipCount === 1) {
+          await this.redis.client.expire(ipKey, 900);
+        }
+        if (ipCount > 10) {
+          await this.events.write({
+            userId: null,
+            action: 'auth.signup.ip_rate_limited',
+            ip,
+            details: { count: ipCount },
+          });
+          throw BizErr.TooManyRequests(
+            'Too many signup attempts from this IP. Try again later.',
+          );
+        }
+      } catch (e) {
+        if (e instanceof Error && (e as { code?: string }).code !== undefined) {
+          throw e;
+        }
+        this.logger.warn(
+          `signup IP rate limit failed: ${(e as Error).message}`,
+        );
+      }
+    }
+
+    // 5. Enumeration defense
     const [phoneTaken, emailTaken] = await Promise.all([
       this.prisma.user.findUnique({ where: { phone: normalizedPhone } }),
       this.prisma.user.findUnique({ where: { email: normalizedEmail } }),
     ]);
     if (phoneTaken || emailTaken) {
       this.logger.warn(
-        `signupStart: account exists (${phoneTaken ? 'phone' : 'email'}) — returning fake signupId`,
+        `signupStart: account exists — returning fake signupId`,
       );
-      return { signupId: randomUUID() };
+      return { signupId: randomUUID(), reuse: false, alreadyVerified: false };
     }
 
-    // 3b. IP / phone country consistency — audit only, never blocks.
+    // 6. Country consistency (audit only)
     try {
-      const geo = this.geo.lookup(ip ?? null);
+      const geo = this.geo.lookup(ip);
       const phoneParsed = parsePhoneNumber(normalizedPhone);
       const phoneCountry = phoneParsed?.country ?? null;
       if (geo.countryCode && phoneCountry && geo.countryCode !== phoneCountry) {
         await this.events.write({
           userId: null,
           action: 'auth.signup.country_mismatch',
-          ip: ip ?? null,
+          ip,
           details: {
             phoneCountry,
             ipCountry: geo.countryCode,
             ipCity: geo.city,
           },
         });
-        this.logger.warn(
-          `signup country mismatch: phone=${phoneCountry} ip=${geo.countryCode}`,
-        );
       }
     } catch (e) {
-      // Non-fatal — never block signup on a geo lookup failure.
       this.logger.warn(
         `signup country check failed: ${(e as Error).message}`,
       );
     }
 
-    // 4. Genuine new signup — create the pending row and send the code
+    // 7. Reuse-on-restart
+    const existing = await this.prisma.pendingSignup.findFirst({
+      where: {
+        OR: [{ phone: normalizedPhone }, { email: normalizedEmail }],
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (existing) {
+      if (existing.verifiedAt) {
+        return {
+          signupId: existing.id,
+          reuse: true,
+          alreadyVerified: true,
+        };
+      }
+
+      const code = this.generateCode();
+      const codeHash = this.hashCode(existing.email, code);
+      const newDeviceId = this.normalizeDeviceId(ctx.deviceId);
+
+      await this.prisma.pendingSignup.update({
+        where: { id: existing.id },
+        data: {
+          codeHash,
+          expiresAt: new Date(Date.now() + SIGNUP_CODE_TTL_MS),
+          attempts: 0,
+          deviceId: newDeviceId,
+          ipAtStart: ip,
+          userAgentAtStart: ctx.userAgent ?? null,
+          deviceModel: this.normalizeMeta(ctx.deviceModel),
+          osName: this.normalizeMeta(ctx.osName),
+          osVersion: this.normalizeMeta(ctx.osVersion),
+          appVersion: this.normalizeMeta(ctx.appVersion),
+          deviceName: this.normalizeMeta(ctx.deviceName),
+        },
+      });
+
+      if (existing.deviceId && existing.deviceId !== newDeviceId) {
+        await this.events.write({
+          userId: null,
+          action: 'auth.signup.device_changed_on_restart',
+          ip,
+          details: {
+            previousDevice: existing.deviceId.slice(0, 8),
+            newDevice: newDeviceId?.slice(0, 8) ?? null,
+          },
+        });
+      }
+
+      await this.sendOtpEmail(
+        existing.email,
+        code,
+        'Your new Telink verification code',
+      );
+
+      return {
+        signupId: existing.id,
+        reuse: true,
+        alreadyVerified: false,
+      };
+    }
+
+    // 8. Genuine new signup
     const code = this.generateCode();
     const codeHash = this.hashCode(normalizedEmail, code);
-    const expiresAt = new Date(Date.now() + SIGNUP_CODE_TTL_MS);
 
     const pending = await this.prisma.pendingSignup.create({
       data: {
         phone: normalizedPhone,
         email: normalizedEmail,
         codeHash,
-        expiresAt,
+        expiresAt: new Date(Date.now() + SIGNUP_CODE_TTL_MS),
+        deviceId: this.normalizeDeviceId(ctx.deviceId),
+        ipAtStart: ip,
+        userAgentAtStart: ctx.userAgent ?? null,
+        deviceModel: this.normalizeMeta(ctx.deviceModel),
+        osName: this.normalizeMeta(ctx.osName),
+        osVersion: this.normalizeMeta(ctx.osVersion),
+        appVersion: this.normalizeMeta(ctx.appVersion),
+        deviceName: this.normalizeMeta(ctx.deviceName),
       },
     });
 
-    await this.email.send(
+    await this.sendOtpEmail(
       normalizedEmail,
+      code,
       'Your Telink verification code',
-      `Hi,\n\nYour Telink verification code is: ${code}\n\n` +
-        `This code expires in 10 minutes.\n\n` +
-        `If you did not request this, you can ignore this email.\n\n- Telink`,
     );
 
-    return { signupId: pending.id };
+    return {
+      signupId: pending.id,
+      reuse: false,
+      alreadyVerified: false,
+    };
   }
 
+  // ── Signup: verify-code (NEW) ─────────────────────────────
+  async signupVerifyCode(
+    signupId: string,
+    code: string,
+    ctx: LoginContext = {},
+  ) {
+    const pending = await this.prisma.pendingSignup.findUnique({
+      where: { id: signupId },
+    });
+    if (!pending) throw BizErr.NotFound('Signup');
+
+    const headerDeviceId = this.normalizeDeviceId(ctx.deviceId);
+
+    if (pending.verifiedAt) {
+      const signupToken = await this.jwt.signAsync(
+        {
+          sub: pending.id,
+          scope: 'signup',
+          email: pending.email,
+          phone: pending.phone,
+          deviceId: pending.deviceId,
+        } satisfies SignupTokenPayload,
+        { expiresIn: SIGNUP_TOKEN_TTL_S },
+      );
+      return { signupToken };
+    }
+
+    if (pending.expiresAt < new Date()) {
+      throw BizErr.BadRequest('Code expired');
+    }
+    if (pending.attempts >= SIGNUP_MAX_ATTEMPTS) {
+      throw BizErr.TooManyRequests('Too many attempts');
+    }
+
+    if (pending.deviceId && pending.deviceId !== headerDeviceId) {
+      await this.prisma.pendingSignup.delete({ where: { id: pending.id } });
+      await this.events.write({
+        userId: null,
+        action: 'auth.signup.device_mismatch_verify',
+        ip: ctx.ip ?? null,
+        details: {
+          expected: pending.deviceId.slice(0, 8),
+          got: headerDeviceId?.slice(0, 8) ?? null,
+        },
+      });
+      throw BizErr.Forbidden(
+        'Signup must be verified on the same device it was started on',
+      );
+    }
+
+    const actual = this.hashCode(pending.email, code);
+    if (pending.codeHash !== actual) {
+      await this.prisma.pendingSignup.update({
+        where: { id: pending.id },
+        data: { attempts: { increment: 1 } },
+      });
+      throw BizErr.Unauthorized('Invalid code');
+    }
+
+    await this.prisma.pendingSignup.update({
+      where: { id: pending.id },
+      data: { verifiedAt: new Date() },
+    });
+
+    const signupToken = await this.jwt.signAsync(
+      {
+        sub: pending.id,
+        scope: 'signup',
+        email: pending.email,
+        phone: pending.phone,
+        deviceId: pending.deviceId,
+      } satisfies SignupTokenPayload,
+      { expiresIn: SIGNUP_TOKEN_TTL_S },
+    );
+
+    return { signupToken };
+  }
+
+  // ── Signup: set-password (NEW) ────────────────────────────
+  async signupSetPassword(
+    signupToken: string,
+    password: string,
+    ctx: LoginContext = {},
+  ) {
+    let payload: SignupTokenPayload;
+    try {
+      payload = await this.jwt.verifyAsync<SignupTokenPayload>(signupToken);
+    } catch {
+      throw BizErr.Unauthorized('Invalid or expired signup token');
+    }
+    if (payload.scope !== 'signup') {
+      throw BizErr.Unauthorized('Invalid signup token');
+    }
+
+    const pending = await this.prisma.pendingSignup.findUnique({
+      where: { id: payload.sub },
+    });
+    if (!pending || !pending.verifiedAt) {
+      throw BizErr.BadRequest('Signup not verified');
+    }
+
+    const headerDeviceId = this.normalizeDeviceId(ctx.deviceId);
+    if (payload.deviceId && payload.deviceId !== headerDeviceId) {
+      await this.prisma.pendingSignup.delete({ where: { id: pending.id } });
+      await this.events.write({
+        userId: null,
+        action: 'auth.signup.device_mismatch_set_password',
+        ip: ctx.ip ?? null,
+        details: {
+          expected: payload.deviceId.slice(0, 8),
+          got: headerDeviceId?.slice(0, 8) ?? null,
+        },
+      });
+      throw BizErr.Forbidden(
+        'Signup must be completed on the same device it was started on',
+      );
+    }
+
+    const existing = await this.prisma.user.findFirst({
+      where: { OR: [{ phone: pending.phone }, { email: pending.email }] },
+    });
+    if (existing) throw BizErr.Conflict('Account already exists');
+
+    if (isCommonPassword(password)) {
+      throw BizErr.BadRequest(
+        'This password is too common. Choose a stronger one.',
+      );
+    }
+
+    const passwordHash = await argonHash(password);
+
+    const user = await this.prisma.user.create({
+      data: {
+        phone: pending.phone,
+        email: pending.email,
+        emailVerified: true,
+        phoneVerified: false,
+        passwordHash,
+        profile: {
+          create: {
+            firstName: '',
+            lastName: '',
+            role: '',
+            jobTitle: '',
+            profileCompleted: false,
+          },
+        },
+      },
+      include: { profile: true },
+    });
+
+    await this.prisma.pendingSignup.delete({ where: { id: pending.id } });
+
+    const tokens = await this.issueTokens(
+      user.id,
+      user.phone,
+      user.role,
+      user.profile?.role || null,
+      false,
+      ctx,
+    );
+
+    return {
+      ...tokens,
+      user: this.publicUser(user),
+      profile: user.profile,
+      needsProfileCompletion: true,
+    };
+  }
+
+  // ── Signup: resend-code (NEW) ─────────────────────────────
+  async signupResendCode(signupId: string, ctx: LoginContext = {}) {
+    const pending = await this.prisma.pendingSignup.findUnique({
+      where: { id: signupId },
+    });
+    if (!pending) throw BizErr.NotFound('Signup');
+    if (pending.verifiedAt) {
+      throw BizErr.BadRequest('Signup already verified');
+    }
+    if (pending.expiresAt < new Date()) {
+      throw BizErr.BadRequest('Signup expired — please start over');
+    }
+
+    const headerDeviceId = this.normalizeDeviceId(ctx.deviceId);
+    if (pending.deviceId && pending.deviceId !== headerDeviceId) {
+      await this.events.write({
+        userId: null,
+        action: 'auth.signup.device_mismatch_resend',
+        ip: ctx.ip ?? null,
+      });
+      throw BizErr.Forbidden('Signup must be continued on the same device');
+    }
+
+    // Resend limit (3 per pending, fail open on Redis)
+    let remaining = 3;
+    try {
+      const resendKey = `signup:resend:${pending.id}`;
+      const count = await this.redis.client.incr(resendKey);
+      if (count === 1) {
+        await this.redis.client.expire(resendKey, 1800);
+      }
+      if (count > 3) {
+        throw BizErr.TooManyRequests(
+          'Too many code resends. Please start over later.',
+        );
+      }
+      remaining = 3 - count;
+    } catch (e) {
+      if ((e as { status?: number }).status === 429) throw e;
+      this.logger.warn(
+        `resend rate limit failed: ${(e as Error).message}`,
+      );
+    }
+
+    const code = this.generateCode();
+    const codeHash = this.hashCode(pending.email, code);
+    await this.prisma.pendingSignup.update({
+      where: { id: pending.id },
+      data: {
+        codeHash,
+        attempts: 0,
+        expiresAt: new Date(Date.now() + SIGNUP_CODE_TTL_MS),
+      },
+    });
+
+    await this.sendOtpEmail(
+      pending.email,
+      code,
+      'Your new Telink verification code',
+    );
+
+    return { sent: true, remainingResends: remaining };
+  }
+
+  // ── Signup: legacy verify-email (kept for backward compat) ─
   async signupVerifyEmail(signupId: string, code: string) {
     const pending = await this.prisma.pendingSignup.findUnique({
       where: { id: signupId },
@@ -225,6 +594,7 @@ export class AuthService {
         scope: 'signup',
         email: pending.email,
         phone: pending.phone,
+        deviceId: pending.deviceId,
       } satisfies SignupTokenPayload,
       { expiresIn: SIGNUP_TOKEN_TTL_S },
     );
@@ -232,6 +602,7 @@ export class AuthService {
     return { signupToken };
   }
 
+  // ── Signup: legacy complete (kept for backward compat) ────
   async signupComplete(input: {
     signupToken: string;
     password: string;
@@ -264,8 +635,6 @@ export class AuthService {
     });
     if (existing) throw BizErr.Conflict('Account already exists');
 
-    // Common-password policy check (belt-and-braces: DTO enforces length +
-    // format, this blocks weak-but-format-valid passwords like "password1234").
     if (isCommonPassword(input.password)) {
       throw BizErr.BadRequest(
         'This password is too common. Choose a stronger one.',
@@ -274,11 +643,6 @@ export class AuthService {
 
     const passwordHash = await argonHash(input.password);
 
-    // Auto-generate username + create user in a retry loop. If two signups
-    // race with the same firstName+lastName, both may generate the same
-    // candidate. The DB @unique on username rejects the loser with P2002 —
-    // we regenerate + retry up to 5 times so the loser still signs up
-    // successfully with a _1 suffix instead of getting a confusing 409.
     const MAX_ATTEMPTS = 5;
     const user = await (async () => {
       for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
@@ -300,6 +664,7 @@ export class AuthService {
                   role: input.role,
                   jobTitle: input.jobTitle.trim(),
                   username: autoUsername,
+                  profileCompleted: true,
                   roles: {
                     create: [{ role: input.role }],
                   },
@@ -321,8 +686,6 @@ export class AuthService {
       );
     })();
 
-    // Create primary Experience or Education entry based on signup role.
-    // personal_use / entity roles → no entry (user can add later via Current State).
     try {
       if (input.role === 'student') {
         await this.prisma.userEducation.create({
@@ -345,9 +708,6 @@ export class AuthService {
       } else if (
         ['organization', 'company', 'government'].includes(input.role)
       ) {
-        // Entity account: one primary WORK entry representing the entity.
-        // Personal role users get Experience/Education; entity users get only
-        // this single Experience. No secondaries, no Education allowed.
         await this.prisma.userExperience.create({
           data: {
             userId: user.id,
@@ -359,7 +719,7 @@ export class AuthService {
         });
       }
     } catch {
-      // Non-fatal: user can add their entry manually via Current State
+      // Non-fatal
     }
 
     await this.prisma.pendingSignup.delete({ where: { id: pending.id } });
@@ -369,6 +729,7 @@ export class AuthService {
       user.phone,
       user.role,
       user.profile?.role ?? null,
+      true,
     );
     return {
       ...tokens,
@@ -377,16 +738,16 @@ export class AuthService {
     };
   }
 
-  // ── Login ───────────────────────────────────────────────────
+  // ── Login ─────────────────────────────────────────────────
   async login(identifier: string, password: string, ctx: LoginContext = {}) {
     const id = identifier.trim();
     const isEmail = id.includes('@');
 
-    // Account lockout check (fails open on Redis errors).
     const lockStatus = await this.lockout.isLocked(id);
     if (lockStatus.locked) {
-            throw BizErr.Locked(
-        lockStatus.retryAfterSec ?? Number(process.env.LOCKOUT_DURATION_SEC ?? 15 * 60),
+      throw BizErr.Locked(
+        lockStatus.retryAfterSec ??
+          Number(process.env.LOCKOUT_DURATION_SEC ?? 15 * 60),
       );
     }
 
@@ -415,8 +776,10 @@ export class AuthService {
           attempts: failResult.attempts,
         },
       });
-            if (failResult.locked) {
-        throw BizErr.Locked(Number(process.env.LOCKOUT_DURATION_SEC ?? 15 * 60));
+      if (failResult.locked) {
+        throw BizErr.Locked(
+          Number(process.env.LOCKOUT_DURATION_SEC ?? 15 * 60),
+        );
       }
       throw BizErr.Unauthorized('Invalid credentials');
     }
@@ -432,18 +795,14 @@ export class AuthService {
       throw BizErr.Forbidden('Account is not active');
     }
 
-    // Successful authentication resets the failure counter.
     await this.lockout.recordSuccess(id);
 
-    // Enrich the login context with an IP-derived location. The x-geo-*
-    // headers from the client are IGNORED: they are trivially spoofed.
     const geoLookup = this.geo.lookup(ctx.ip ?? null);
     ctx.geoCity = geoLookup.city;
     ctx.geoCountry = geoLookup.country;
     ctx.geoLat = geoLookup.lat;
     ctx.geoLng = geoLookup.lng;
-// New-device detection. Prefers x-device-id (Phase 1.5d3). Falls back
-    // to User-Agent only if the client did not send a device id.
+
     const deviceId = this.normalizeDeviceId(ctx.deviceId);
     let isNewDevice = false;
     let detectionMethod: 'device_id' | 'user_agent' | 'none' = 'none';
@@ -465,7 +824,8 @@ export class AuthService {
       user.id,
       user.phone,
       user.role,
-      user.profile?.role ?? null,
+      user.profile?.role || null,
+      user.profile?.profileCompleted ?? false,
       ctx,
     );
 
@@ -491,7 +851,6 @@ export class AuthService {
         details: { detectionMethod },
       });
 
-      // Fire the alert email (async, best-effort — never blocks the login)
       this.sendNewDeviceAlert(user, ctx).catch((e) => {
         this.logger.error(
           `login alert email failed for ${user.email}: ${(e as Error).message}`,
@@ -499,12 +858,13 @@ export class AuthService {
       });
     }
 
-    // Impossible travel check (async, non-blocking)
-    this.detectImpossibleTravel(user, tokens.sessionId, ctx).catch((e: unknown) => {
-      this.logger.error(
-        `impossible-travel check failed for ${user.email}: ${(e as Error).message}`,
-      );
-    });
+    this.detectImpossibleTravel(user, tokens.sessionId, ctx).catch(
+      (e: unknown) => {
+        this.logger.error(
+          `impossible-travel check failed for ${user.email}: ${(e as Error).message}`,
+        );
+      },
+    );
 
     return {
       ...tokens,
@@ -514,10 +874,10 @@ export class AuthService {
     };
   }
 
-  // ── Refresh ─────────────────────────────────────────────────
+  // ── Refresh ───────────────────────────────────────────────
   async refresh(
     rawToken: string,
-    ctx: { deviceId?: string | null; ip?: string | null; userAgent?: string | null },
+    ctx: LoginContext = {},
   ) {
     const rotated = await this.tokens.rotate(rawToken, {
       deviceId: ctx.deviceId ?? null,
@@ -530,10 +890,6 @@ export class AuthService {
     });
     if (!user) throw BizErr.NotFound('User');
 
-    // Preserve the ORIGINAL device that logged in, NOT the request header.
-    // If an attacker steals the refresh token and refreshes from another
-    // device, they get a JWT whose deviceId = victim's device. Sensitive
-    // actions on that token will still 403 with device mismatch.
     const originalSession = await this.prisma.session.findUnique({
       where: { id: rotated.sessionId },
       select: { deviceId: true },
@@ -545,7 +901,8 @@ export class AuthService {
         sub: user.id,
         phone: user.phone,
         role: user.role,
-        profileRole: user.profile?.role ?? null,
+        profileRole: user.profile?.role || null,
+        profileCompleted: user.profile?.profileCompleted ?? false,
         scope: 'access',
         sessionId: rotated.sessionId,
         deviceId: originalDeviceId,
@@ -560,6 +917,8 @@ export class AuthService {
       profile: user.profile,
     };
   }
+
+  // ── Session ───────────────────────────────────────────────
   async changePassword(
     userId: string,
     currentPassword: string,
@@ -568,7 +927,9 @@ export class AuthService {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw BizErr.NotFound('User');
 
-    const ok = await argonVerify(user.passwordHash, currentPassword).catch(() => false);
+    const ok = await argonVerify(user.passwordHash, currentPassword).catch(
+      () => false,
+    );
     if (!ok) throw BizErr.Unauthorized('Current password is incorrect');
 
     const newHash = await argonHash(newPassword);
@@ -577,7 +938,6 @@ export class AuthService {
       data: { passwordHash: newHash },
     });
 
-    // Revoke all other sessions
     await this.tokens.revokeAllForUser(userId, 'password_changed');
 
     await this.events.write({
@@ -593,11 +953,9 @@ export class AuthService {
       userId,
       action: 'auth.account.deleted',
     });
-
-    // Hard delete - cascades to all related rows via Prisma onDelete
     await this.prisma.user.delete({ where: { id: userId } });
   }
-  // ── Me ──────────────────────────────────────────────────────
+
   async getMe(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -607,55 +965,49 @@ export class AuthService {
     return { user: this.publicUser(user), profile: user.profile };
   }
 
-  // ── Helpers ─────────────────────────────────────────────────
-  private slugifyName(first: string, last: string): string {
-    const normalize = (s: string) =>
-      s
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-        .replace(/[^a-z0-9_]+/g, '_')
-        .replace(/_+/g, '_')
-        .replace(/^_+|_+$/g, '');
-    const a = normalize(first);
-    const b = normalize(last);
-    const combined = [a, b].filter(Boolean).join('_');
-    if (combined.length < 3) return '';
-    return combined.slice(0, 30);
-  }
-
-  private async generateUniqueUsername(
-    firstName: string,
-    lastName: string,
-  ): Promise<string> {
-    const RESERVED = new Set([
-      'admin', 'support', 'telink', 'api', 'help', 'root', 'system',
-    ]);
-    const random = () => 'user_' + Math.random().toString(36).slice(2, 8);
-
-    let base = this.slugifyName(firstName, lastName);
-    if (!base || RESERVED.has(base)) base = random();
-
-    let candidate = base;
-    let suffix = 0;
-    while (true) {
-      const taken =
-        (await this.prisma.profile.findFirst({
-          where: { username: candidate },
-          select: { userId: true },
-        })) !== null;
-      if (!taken && !RESERVED.has(candidate)) return candidate;
-      suffix++;
-      if (suffix > 999) { candidate = random(); suffix = 0; continue; }
-      const maxBase = 30 - String(suffix).length - 1;
-      candidate = base.slice(0, maxBase) + '_' + suffix;
+  async issueTokensForUser(userId: string, ctx: LoginContext = {}) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { profile: true },
+    });
+    if (!user) throw BizErr.NotFound('User');
+    if (user.status !== 'active') {
+      throw BizErr.Forbidden('Account is not active');
     }
+
+    const tokens = await this.issueTokens(
+      user.id,
+      user.phone,
+      user.role,
+      user.profile?.role || null,
+      user.profile?.profileCompleted ?? false,
+      ctx,
+    );
+
+    await this.events.write({
+      userId: user.id,
+      sessionId: tokens.sessionId,
+      action: 'auth.login.succeeded',
+      deviceId: ctx.deviceId ?? null,
+      ip: ctx.ip ?? null,
+      userAgent: ctx.userAgent ?? null,
+      details: { method: 'passkey' },
+    });
+
+    return {
+      ...tokens,
+      user: this.publicUser(user),
+      profile: user.profile,
+    };
   }
+
+  // ── Token issuance ────────────────────────────────────────
   private async issueTokens(
     userId: string,
     phone: string,
     role: string,
     profileRole: string | null,
+    profileCompleted: boolean,
     ctx?: LoginContext,
   ) {
     const issued = await this.tokens.issueTokens({
@@ -663,6 +1015,11 @@ export class AuthService {
       deviceId: this.normalizeDeviceId(ctx?.deviceId),
       ip: ctx?.ip ?? null,
       userAgent: ctx?.userAgent ?? null,
+      deviceModel: this.normalizeMeta(ctx?.deviceModel),
+      osName: this.normalizeMeta(ctx?.osName),
+      osVersion: this.normalizeMeta(ctx?.osVersion),
+      appVersion: this.normalizeMeta(ctx?.appVersion),
+      deviceName: this.normalizeMeta(ctx?.deviceName),
       geoCity: ctx?.geoCity ?? null,
       geoCountry: ctx?.geoCountry ?? null,
       geoLat: ctx?.geoLat ?? null,
@@ -674,6 +1031,7 @@ export class AuthService {
         phone,
         role,
         profileRole,
+        profileCompleted,
         scope: 'access',
         sessionId: issued.sessionId,
         deviceId: this.normalizeDeviceId(ctx?.deviceId),
@@ -687,6 +1045,7 @@ export class AuthService {
     };
   }
 
+  // ── Detection & alerts ────────────────────────────────────
   private async detectImpossibleTravel(
     user: { id: string; email: string | null; phone: string },
     currentSessionId: string,
@@ -794,7 +1153,11 @@ export class AuthService {
       createdAt: Date;
     },
     ctx: LoginContext,
-    metrics: { distanceKm: number; elapsedSeconds: number; speedKmh: number },
+    metrics: {
+      distanceKm: number;
+      elapsedSeconds: number;
+      speedKmh: number;
+    },
   ): Promise<void> {
     const to = user.email;
     if (!to) return;
@@ -831,51 +1194,6 @@ export class AuthService {
       body,
     );
   }
-  /**
-   * Public wrapper used by PasskeyController. Issues tokens for a user
-   * that already authenticated via WebAuthn. The caller is responsible
-   * for having verified the assertion.
-   */
-  async issueTokensForUser(
-    userId: string,
-    ctx: {
-      deviceId?: string | null;
-      ip?: string | null;
-      userAgent?: string | null;
-    },
-  ) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      include: { profile: true },
-    });
-    if (!user) throw BizErr.NotFound('User');
-    if (user.status !== 'active') {
-      throw BizErr.Forbidden('Account is not active');
-    }
-const tokens = await this.issueTokens(
-      user.id,
-      user.phone,
-      user.role,
-      user.profile?.role ?? null,
-      ctx,
-    );
-
-    await this.events.write({
-      userId: user.id,
-      sessionId: tokens.sessionId,
-      action: 'auth.login.succeeded',
-      deviceId: ctx.deviceId ?? null,
-      ip: ctx.ip ?? null,
-      userAgent: ctx.userAgent ?? null,
-      details: { method: 'passkey' },
-    });
-
-    return {
-      ...tokens,
-      user: this.publicUser(user),
-      profile: user.profile,
-    };
-  }
 
   private async sendNewDeviceAlert(
     user: { id: string; email: string | null; phone: string },
@@ -884,8 +1202,9 @@ const tokens = await this.issueTokens(
     const to = user.email;
     if (!to) return;
 
-    const when = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
-    const device = ctx.userAgent ?? 'Unknown device';
+    const when =
+      new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+    const device = this.formatDeviceDescription(ctx);
     const ip = ctx.ip ?? 'Unknown IP';
     const location =
       ctx.geoCity || ctx.geoCountry
@@ -908,7 +1227,91 @@ const tokens = await this.issueTokens(
     await this.email.send(to, 'New sign-in to your Telink account', body);
   }
 
-  private normalizeDeviceId(raw: string | null | undefined): string | null {
+  private formatDeviceDescription(ctx: LoginContext): string {
+    const parts: string[] = [];
+
+    if (ctx.deviceModel) {
+      parts.push(ctx.deviceModel);
+    }
+
+    if (ctx.osName) {
+      const os = ctx.osVersion ? `${ctx.osName} ${ctx.osVersion}` : ctx.osName;
+      parts.push(os);
+    }
+
+    if (ctx.appVersion) {
+      parts.push(`Telink ${ctx.appVersion}`);
+    }
+
+    if (ctx.deviceName) {
+      parts.push(`"${ctx.deviceName}"`);
+    }
+
+    if (parts.length === 0) {
+      return ctx.userAgent ?? 'Unknown device';
+    }
+
+    return parts.join(' · ');
+  }
+
+  // ── Helpers ───────────────────────────────────────────────
+  private slugifyName(first: string, last: string): string {
+    const normalize = (s: string) =>
+      s
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9_]+/g, '_')
+        .replace(/_+/g, '_')
+        .replace(/^_+|_+$/g, '');
+    const a = normalize(first);
+    const b = normalize(last);
+    const combined = [a, b].filter(Boolean).join('_');
+    if (combined.length < 3) return '';
+    return combined.slice(0, 30);
+  }
+
+  private async generateUniqueUsername(
+    firstName: string,
+    lastName: string,
+  ): Promise<string> {
+    const RESERVED = new Set([
+      'admin',
+      'support',
+      'telink',
+      'api',
+      'help',
+      'root',
+      'system',
+    ]);
+    const random = () => 'user_' + Math.random().toString(36).slice(2, 8);
+
+    let base = this.slugifyName(firstName, lastName);
+    if (!base || RESERVED.has(base)) base = random();
+
+    let candidate = base;
+    let suffix = 0;
+    while (true) {
+      const taken =
+        (await this.prisma.profile.findFirst({
+          where: { username: candidate },
+          select: { userId: true },
+        })) !== null;
+      if (!taken && !RESERVED.has(candidate)) return candidate;
+      suffix++;
+      if (suffix > 999) {
+        candidate = random();
+        suffix = 0;
+        continue;
+      }
+      const maxBase = 30 - String(suffix).length - 1;
+      candidate = base.slice(0, maxBase) + '_' + suffix;
+    }
+  }
+
+  private normalizeDeviceId(
+    raw: string | null | undefined,
+  ): string | null {
     if (!raw) return null;
     const trimmed = raw.trim();
     if (trimmed.length === 0) return null;
@@ -918,23 +1321,41 @@ const tokens = await this.issueTokens(
     return trimmed;
   }
 
+  private normalizeMeta(
+    raw: string | null | undefined,
+    maxLen = 64,
+  ): string | null {
+    if (!raw) return null;
+    let trimmed = raw.trim();
+    if (trimmed.length === 0) return null;
+    // Strip control chars
+    // eslint-disable-next-line no-control-regex
+    trimmed = trimmed.replace(/[\x00-\x1f\x7f]/g, '');
+    if (trimmed.length === 0) return null;
+    if (trimmed.length > maxLen) return trimmed.slice(0, maxLen);
+    return trimmed;
+  }
+
   private publicUser(u: {
     id: string;
     phone: string;
     email: string | null;
     emailVerified: boolean;
+    phoneVerified?: boolean;
     role: string;
     status: string;
     createdAt: Date;
-    profile?: { role: string } | null;
+    profile?: { role: string; profileCompleted: boolean } | null;
   }) {
     return {
       id: u.id,
       phone: u.phone,
       email: u.email,
       emailVerified: u.emailVerified,
+      phoneVerified: u.phoneVerified ?? false,
       role: u.role,
-      profileRole: u.profile?.role ?? null,
+      profileRole: u.profile?.role || null,
+      profileCompleted: u.profile?.profileCompleted ?? false,
       status: u.status,
       createdAt: u.createdAt,
     };

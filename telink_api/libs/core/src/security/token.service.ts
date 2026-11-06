@@ -9,6 +9,11 @@ export interface IssueContext {
   deviceId?: string | null;
   ip?: string | null;
   userAgent?: string | null;
+  deviceModel?: string | null;
+  osName?: string | null;
+  osVersion?: string | null;
+  appVersion?: string | null;
+  deviceName?: string | null;
   geoCity?: string | null;
   geoCountry?: string | null;
   geoLat?: number | null;
@@ -69,6 +74,11 @@ export class TokenService {
           deviceId: ctx.deviceId ?? null,
           ip: ctx.ip ?? null,
           userAgent: ctx.userAgent ?? null,
+          deviceModel: ctx.deviceModel ?? null,
+          osName: ctx.osName ?? null,
+          osVersion: ctx.osVersion ?? null,
+          appVersion: ctx.appVersion ?? null,
+          deviceName: ctx.deviceName ?? null,
           geoCity: ctx.geoCity ?? null,
           geoCountry: ctx.geoCountry ?? null,
           geoLat: ctx.geoLat ?? null,
