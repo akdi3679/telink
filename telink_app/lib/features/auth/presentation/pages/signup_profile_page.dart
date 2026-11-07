@@ -48,7 +48,7 @@ class _SignupProfilePageState extends ConsumerState<SignupProfilePage> {
     }
 
     final flow = ref.read(signupFlowProvider);
-    if (flow.signupToken == null || flow.password.isEmpty) {
+    if (flow.signupToken == null) {
       setState(() => _error = 'Missing session. Restart signup.');
       return;
     }
@@ -64,9 +64,7 @@ class _SignupProfilePageState extends ConsumerState<SignupProfilePage> {
             role: _role!,
             jobTitle: job,
           );
-      final result = await ref.read(authRepositoryProvider).signupComplete(
-            signupToken: flow.signupToken!,
-            password: flow.password,
+      final result = await ref.read(authRepositoryProvider).profileComplete(
             firstName: first,
             lastName: last,
             role: _role!,

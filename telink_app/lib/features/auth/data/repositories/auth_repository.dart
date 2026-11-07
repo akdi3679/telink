@@ -48,7 +48,49 @@ class AuthRepository {
     return _toAuthResult(data);
   }
 
-  Future<AuthResult> login(String identifier, String password) async {
+Future<String> signupVerifyCode(String signupId, String code) =>
+      remote.signupVerifyCode(signupId, code);
+
+  Future<AuthResult> signupSetPassword({
+    required String signupToken,
+    required String password,
+  }) async {
+    final data = await remote.signupSetPassword(
+      signupToken: signupToken,
+      password: password,
+    );
+    await storage.saveTokens(
+      data['accessToken'] as String,
+      data['refreshToken'] as String,
+    );
+    return _toAuthResult(data);
+  }
+
+  Future<Map<String, dynamic>> signupResendCode(String signupId) =>
+      remote.signupResendCode(signupId);
+
+  Future<AuthResult> profileComplete({
+    required String firstName,
+    required String lastName,
+    required String role,
+    required String jobTitle,
+  }) async {
+    final data = await remote.profileComplete(
+      firstName: firstName,
+      lastName: lastName,
+      role: role,
+      jobTitle: jobTitle,
+    );
+    // Server reissues a fresh access token with profileCompleted=true.
+    // Replace stored tokens so subsequent requests use the fresh one.
+    await storage.saveTokens(
+      data['accessToken'] as String,
+      data['refreshToken'] as String? ?? '',
+    );
+    return _toAuthResult(data);
+  }
+
+    Future<AuthResult> login(String identifier, String password) async {
     final data = await remote.login(identifier, password);
     await storage.saveTokens(
       data['accessToken'] as String,

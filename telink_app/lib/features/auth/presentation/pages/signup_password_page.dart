@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/routing/routes.dart';
 import '../providers/signup_providers.dart';
+import '../providers/auth_providers.dart';
 
 class SignupPasswordPage extends ConsumerStatefulWidget {
   const SignupPasswordPage({super.key});
@@ -15,6 +16,7 @@ class _SignupPasswordPageState extends ConsumerState<SignupPasswordPage> {
   final _pwd = TextEditingController();
   final _confirm = TextEditingController();
   String? _error;
+  bool _loading = false;
 
   @override
   void dispose() {
@@ -23,7 +25,7 @@ class _SignupPasswordPageState extends ConsumerState<SignupPasswordPage> {
     super.dispose();
   }
 
-  void _submit() {
+Future<void> _submit() async {
     final pwd = _pwd.text;
     final confirm = _confirm.text;
 
@@ -42,8 +44,32 @@ class _SignupPasswordPageState extends ConsumerState<SignupPasswordPage> {
       return;
     }
 
+    final flow = ref.read(signupFlowProvider);
+    if (flow.signupToken == null) {
+      setState(() =>
+          _error = 'Signup session missing. Go back and retry.');
+      return;
+    }
+
     ref.read(signupFlowProvider.notifier).setPassword(pwd);
-    context.go(Routes.signupProfile);
+
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await ref.read(authRepositoryProvider).signupSetPassword(
+            signupToken: flow.signupToken!,
+            password: pwd,
+          );
+      if (!mounted) return;
+      context.go(Routes.signupProfile);
+    } catch (e) {
+      setState(() =>
+          _error = 'Could not create account. Try again.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -87,10 +113,15 @@ class _SignupPasswordPageState extends ConsumerState<SignupPasswordPage> {
               ],
               const SizedBox(height: 24),
               FilledButton(
-                onPressed: _submit,
+                onPressed: _loading ? null : _submit,
                 style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16)),
-                child: const Text('Continue'),
+                child: _loading
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Text('Continue'),
               ),
             ],
           ),

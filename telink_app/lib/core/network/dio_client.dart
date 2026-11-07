@@ -45,6 +45,17 @@ class DioClient {
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
+
+          // Device ID header — sent on every request so the backend can
+          // bind sessions, signup flows, and sensitive operations to this
+          // device. Best-effort: if secure storage fails we proceed
+          // without it (device-hard-gated signup endpoints will then
+          // return 403, which is the correct failure mode).
+          try {
+            options.headers['x-device-id'] = await storage.getOrCreateDeviceId();
+          } catch (e) {
+            debugPrint('[Dio] device id read failed: $e');
+          }
           if (options.headers.containsKey('Authorization')) {
             handler.next(options);
             return;

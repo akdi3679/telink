@@ -41,7 +41,7 @@ class _SignupOtpPageState extends ConsumerState<SignupOtpPage> {
     try {
       final token = await ref
           .read(authRepositoryProvider)
-          .signupVerifyEmail(flow.signupId!, code);
+          .signupVerifyCode(flow.signupId!, code);
       ref.read(signupFlowProvider.notifier).setSignupToken(token);
       if (!mounted) return;
       context.go(Routes.signupPassword);

@@ -3,6 +3,8 @@ class User {
   final String phone;
   final String email;
   final bool emailVerified;
+  final bool phoneVerified;
+  final bool profileCompleted;
   final String status;
 
   const User({
@@ -10,6 +12,8 @@ class User {
     required this.phone,
     required this.email,
     required this.emailVerified,
+    this.phoneVerified = false,
+    this.profileCompleted = false,
     required this.status,
   });
 
@@ -18,6 +22,8 @@ class User {
         phone: j['phone'] as String,
         email: j['email'] as String? ?? '',
         emailVerified: j['emailVerified'] as bool? ?? false,
+        phoneVerified: j['phoneVerified'] as bool? ?? false,
+        profileCompleted: j['profileCompleted'] as bool? ?? false,
         status: j['status'] as String? ?? 'active',
       );
 }

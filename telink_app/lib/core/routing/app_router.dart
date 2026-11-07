@@ -48,12 +48,23 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
 
       final isLoggedIn = auth.valueOrNull != null;
+      final user = auth.valueOrNull?.user;
+      final profileIncomplete = user != null && !user.profileCompleted;
       final isPublic = loc == Routes.splash ||
           loc == Routes.welcome ||
           loc == Routes.login ||
           loc == Routes.forgotPassword ||
           loc.startsWith('/signup') ||
           loc == Routes.debugWebauthn;
+
+      // Profile completion gate - an authenticated user with
+      // profileCompleted=false can only be at /signup/profile.
+      if (isLoggedIn &&
+          profileIncomplete &&
+          loc != Routes.signupProfile &&
+          loc != Routes.debugWebauthn) {
+        return Routes.signupProfile;
+      }
 
       // Splash should never be left if we can decide.
       if (loc == Routes.splash) {
@@ -62,6 +73,9 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       if (!isLoggedIn && !isPublic) return Routes.welcome;
       if (isLoggedIn && isPublic && loc != Routes.debugWebauthn) {
+        if (loc == Routes.signupProfile) {
+          return profileIncomplete ? null : Routes.home;
+        }
         return Routes.home;
       }
       return null;

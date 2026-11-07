@@ -70,7 +70,49 @@ class AuthRemoteDataSource {
 
   // ── Passkey ────────────────────────────────────────────────
 
-  Future<PasskeyLoginBegin> passkeyLoginBegin({String? identifier}) async {
+Future<String> signupVerifyCode(String signupId, String code) async {
+    final res = await _dio.post(
+      '/auth/signup/verify-code',
+      data: {'signupId': signupId, 'code': code},
+    );
+    return (res.data as Map)['signupToken'] as String;
+  }
+
+  Future<Map<String, dynamic>> signupSetPassword({
+    required String signupToken,
+    required String password,
+  }) async {
+    final res = await _dio.post('/auth/signup/set-password', data: {
+      'signupToken': signupToken,
+      'password': password,
+    });
+    return (res.data as Map).cast<String, dynamic>();
+  }
+
+  Future<Map<String, dynamic>> signupResendCode(String signupId) async {
+    final res = await _dio.post(
+      '/auth/signup/resend-code',
+      data: {'signupId': signupId},
+    );
+    return (res.data as Map).cast<String, dynamic>();
+  }
+
+  Future<Map<String, dynamic>> profileComplete({
+    required String firstName,
+    required String lastName,
+    required String role,
+    required String jobTitle,
+  }) async {
+    final res = await _dio.post('/profile/complete', data: {
+      'firstName': firstName,
+      'lastName': lastName,
+      'role': role,
+      'jobTitle': jobTitle,
+    });
+    return (res.data as Map).cast<String, dynamic>();
+  }
+
+    Future<PasskeyLoginBegin> passkeyLoginBegin({String? identifier}) async {
     final res = await _dio.post(
       '/auth/passkey/login/begin',
       data: {
