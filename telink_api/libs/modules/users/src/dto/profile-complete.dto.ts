@@ -1,9 +1,12 @@
 import { IsString, Length, MaxLength } from 'class-validator';
 
 /**
- * Fills in the required profile fields after signup. Role and jobTitle
- * are validated against the DB (role_catalog / job_titles) inside
- * ProfileService — no free-text allowed.
+ * Fills the required profile fields after signup.
+ *
+ * - `role` is validated against `role_catalog.key` inside ProfileService.
+ * - `jobTitle` is validated against `job_titles.preferred` inside ProfileService.
+ * No free-text is accepted for either field — the server is the authority,
+ * the client only does local search for UX.
  */
 export class ProfileCompleteDto {
   @IsString()
@@ -16,9 +19,9 @@ export class ProfileCompleteDto {
 
   @IsString()
   @MaxLength(40)
-  role!: string; // must match an active key in role_catalog
+  role!: string;
 
   @IsString()
   @MaxLength(120)
-  jobTitle!: string; // must match a preferred label in job_titles
+  jobTitle!: string;
 }

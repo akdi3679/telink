@@ -73,6 +73,7 @@
         "typescript": "^5.5.4"
     },
     "jest": {
+    "forceExit": true,
         "moduleFileExtensions": [
             "js",
             "json",

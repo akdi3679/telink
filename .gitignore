@@ -1,4 +1,4 @@
-﻿# Dependencies
+# Dependencies
 node_modules/
 .pnpm-store/
 
@@ -35,3 +35,6 @@ Thumbs.db
 task5-dump.txt
 *.bak-*
 *.stray-*
+
+# Local backup files (agent-generated, never commit)
+*.bak.*

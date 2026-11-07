@@ -2,6 +2,7 @@ import { Test } from '@nestjs/testing';
 import { ProfileService } from './profile.service';
 import { ProfileCompletionService } from './profile-completion.service';
 import { PrismaService, MedicalCryptoService } from '@telink/core';
+import { AuthService } from '@telink/modules/auth';
 
 describe('ProfileService', () => {
   let service: ProfileService;
@@ -19,6 +20,13 @@ describe('ProfileService', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: MedicalCryptoService, useValue: { encrypt: jest.fn(), decrypt: jest.fn() } },
         { provide: ProfileCompletionService, useValue: completion },
+        {
+          provide: AuthService,
+          useValue: {
+            reissueAccessTokenForSession: jest.fn(),
+            issueTokensForUser: jest.fn(),
+          },
+        },
       ],
     }).compile();
     service = mod.get(ProfileService);

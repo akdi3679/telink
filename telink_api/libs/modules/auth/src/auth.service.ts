@@ -1002,6 +1002,44 @@ export class AuthService {
   }
 
   // ── Token issuance ────────────────────────────────────────
+  async reissueAccessTokenForSession(userId: string, sessionId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { profile: true },
+    });
+    if (!user) throw BizErr.NotFound('User');
+    if (user.status !== 'active') {
+      throw BizErr.Forbidden('Account is not active');
+    }
+
+    const session = await this.prisma.session.findUnique({
+      where: { id: sessionId },
+    });
+    if (!session || session.revokedAt) {
+      throw BizErr.Unauthorized('Session is invalid or revoked');
+    }
+
+    const accessToken = await this.jwt.signAsync(
+      {
+        sub: user.id,
+        phone: user.phone,
+        role: user.role,
+        profileRole: user.profile?.role || null,
+        profileCompleted: user.profile?.profileCompleted ?? false,
+        scope: 'access',
+        sessionId: session.id,
+        deviceId: session.deviceId,
+      },
+      { expiresIn: '15m' },
+    );
+
+    return {
+      accessToken,
+      user: this.publicUser(user),
+      profile: user.profile,
+    };
+  }
+
   private async issueTokens(
     userId: string,
     phone: string,

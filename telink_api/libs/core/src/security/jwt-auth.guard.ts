@@ -1,6 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -12,6 +13,8 @@ import { PrismaService } from '../database/prisma.service';
 import { DpopService } from './dpop.service';
 import { DPOP_EXEMPT_KEY } from './dpop.decorator';
 import { ALLOW_SIGNUP_SCOPE_KEY } from './allow-signup-scope.decorator';
+import { SKIP_PROFILE_CHECK_KEY } from './profile-completion.decorator';
+import { BusinessException } from '../errors/business.exception';
 
 export interface JwtPayload {
   sub: string;
@@ -61,26 +64,43 @@ export class JwtAuthGuard implements CanActivate {
     }
     req.user = payload;
 
-    // Routes marked @DpopExempt() skip DPoP entirely.
+    // ── Profile-completion gate ─────────────────────────────────
+    // Runs FIRST, before any DPoP early returns, so it can never be
+    // skipped by a disabled DPoP configuration. Whitelisted routes
+    // (via @SkipProfileCheck() decorator or the path allowlist below)
+    // are exempt so the client can render the completion screen.
+    if (payload.scope === 'access' && payload.profileCompleted === false) {
+      const skip = this.reflector.getAllAndOverride<boolean>(
+        SKIP_PROFILE_CHECK_KEY,
+        [context.getHandler(), context.getClass()],
+      );
+      if (!skip && !isProfileCompletionAllowed(req.path)) {
+        throw new BusinessException(
+          'PROFILE_INCOMPLETE',
+          'Complete your profile to continue',
+          403,
+        );
+      }
+    }
+
+    // ── DPoP exemptions ─────────────────────────────────────────
     const exempt = this.reflector.getAllAndOverride<boolean>(DPOP_EXEMPT_KEY, [
       context.getHandler(),
       context.getClass(),
     ]);
     if (exempt) return true;
 
-    // Signup-scoped tokens never carry a session or DPoP key.
     if (payload.scope === 'signup') return true;
 
     const enforced = process.env.DPOP_ENFORCED === 'true';
-    const proof = (req.headers['dpop'] as string | undefined) ?? undefined;
+    if (!enforced) return true;
 
+    const proof = (req.headers['dpop'] as string | undefined) ?? undefined;
     if (!proof) {
-      if (!enforced) return true;
       throw new UnauthorizedException('DPoP proof required');
     }
 
     if (!payload.sessionId) {
-      if (!enforced) return true;
       throw new UnauthorizedException('DPoP requires a session');
     }
 
@@ -93,7 +113,6 @@ export class JwtAuthGuard implements CanActivate {
 
     const expectedJwk = session.dpopPublicKeyJwk as JWK | null;
     if (!expectedJwk) {
-      if (!enforced) return true;
       throw new UnauthorizedException('DPoP key not registered for this session');
     }
 
@@ -114,4 +133,24 @@ export class JwtAuthGuard implements CanActivate {
 
     return true;
   }
+}
+
+const PROFILE_INCOMPLETE_ALLOWED_PATHS = [
+  '/auth',
+  '/health',
+  '/metrics',
+  '/avatar',
+  '/oidc',
+  '/bff',
+  '/profile/me',
+  '/profile/completion',
+  '/profile/complete',
+  '/profile/job-titles',
+  '/profile/roles',
+];
+
+function isProfileCompletionAllowed(path: string): boolean {
+  return PROFILE_INCOMPLETE_ALLOWED_PATHS.some(
+    (p) => path === p || path.startsWith(p + '/'),
+  );
 }
