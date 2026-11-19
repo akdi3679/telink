@@ -5,8 +5,6 @@ import { createHmac } from 'crypto';
 import { AppModule } from '../apps/api/src/app.module';
 import { PrismaService } from '@telink/core';
 
-// First-file-in-run can pay a cold Supabase pooler wake-up. Give beforeAll
-// plenty of room.
 jest.setTimeout(300000);
 
 const rand = () => String(Math.floor(Math.random() * 1_000_000)).padStart(6, '0');
@@ -63,10 +61,11 @@ describe('Users privacy (e2e)', () => {
   const EMAIL_A = `owner-${R}@example.com`;
   const PHONE_B = '+21697' + R;
   const EMAIL_B = `viewer-${R}@example.com`;
+  const DISPLAY_PHONE = '+21698' + R;
+  const DISPLAY_EMAIL = `display-${R}@example.com`;
 
   beforeAll(async () => {
     process.env.NODE_ENV = 'test';
-    const t0 = Date.now();
     const mod = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = mod.createNestApplication();
     app.useGlobalPipes(
@@ -78,17 +77,11 @@ describe('Users privacy (e2e)', () => {
     );
     await app.init();
     prisma = app.get(PrismaService);
-    // eslint-disable-next-line no-console
-    console.log(`[users-privacy] bootstrap: ${Date.now() - t0}ms`);
 
-    const t1 = Date.now();
-    // Parallel signups — halves the round-trip count under a cold pool.
     [owner, viewer] = await Promise.all([
       signup(app, prisma, PHONE_A, EMAIL_A, '111111'),
       signup(app, prisma, PHONE_B, EMAIL_B, '222222'),
     ]);
-    // eslint-disable-next-line no-console
-    console.log(`[users-privacy] signups: ${Date.now() - t1}ms`);
   }, 280000);
 
   afterAll(async () => {
@@ -109,16 +102,18 @@ describe('Users privacy (e2e)', () => {
     if (app) await app.close();
   }, 60000);
 
-  it('no prefs row -> stranger sees phone + email', async () => {
+  it('no prefs + no display fields -> stranger sees NEITHER account phone/email NOR display fields', async () => {
     const res = await request(app.getHttpServer())
       .get(`/users/${owner.userId}`)
       .set('Authorization', `Bearer ${viewer.token}`)
       .expect(200);
-    expect(res.body.user.phone).toBe(PHONE_A);
-    expect(res.body.user.email).toBe(EMAIL_A);
+    expect(res.body.user.phone).toBeUndefined();
+    expect(res.body.user.email).toBeUndefined();
+    expect(res.body.profile.displayPhone).toBeNull();
+    expect(res.body.profile.displayEmail).toBeNull();
   });
 
-  it('owner always sees own phone + email regardless of prefs', async () => {
+  it('owner always sees own account phone + email regardless of prefs', async () => {
     await request(app.getHttpServer())
       .put('/profile/preferences/privacy')
       .set('Authorization', `Bearer ${owner.token}`)
@@ -133,7 +128,7 @@ describe('Users privacy (e2e)', () => {
     expect(res.body.user.email).toBe(EMAIL_A);
   });
 
-  it('showPhone=false -> stranger does not get phone', async () => {
+  it('showPhone=false -> stranger does not get account phone (never exposed)', async () => {
     const res = await request(app.getHttpServer())
       .get(`/users/${owner.userId}`)
       .set('Authorization', `Bearer ${viewer.token}`)
@@ -141,7 +136,7 @@ describe('Users privacy (e2e)', () => {
     expect(res.body.user.phone).toBeUndefined();
   });
 
-  it('showEmail=false -> stranger does not get email', async () => {
+  it('showEmail=false -> stranger does not get account email (never exposed)', async () => {
     const res = await request(app.getHttpServer())
       .get(`/users/${owner.userId}`)
       .set('Authorization', `Bearer ${viewer.token}`)
@@ -170,17 +165,82 @@ describe('Users privacy (e2e)', () => {
     expect(res.body.profile.lastName).toBe('T');
   });
 
-  it('owner re-enables phone -> stranger sees it again', async () => {
+  it('displayPhone set + showPhone=true -> stranger sees displayPhone, NOT account phone', async () => {
+    await request(app.getHttpServer())
+      .patch('/users/me')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ displayPhone: DISPLAY_PHONE })
+      .expect(200);
+
     await request(app.getHttpServer())
       .put('/profile/preferences/privacy')
       .set('Authorization', `Bearer ${owner.token}`)
-      .send({ showPhone: true })
+      .send({ showPhone: true, showEmail: false, showLocation: false })
       .expect(200);
 
     const res = await request(app.getHttpServer())
       .get(`/users/${owner.userId}`)
       .set('Authorization', `Bearer ${viewer.token}`)
       .expect(200);
-    expect(res.body.user.phone).toBe(PHONE_A);
+    expect(res.body.profile.displayPhone).toBe(DISPLAY_PHONE);
+    expect(res.body.user.phone).toBeUndefined();
+  });
+
+  it('displayPhone set + showPhone=false -> stranger hides displayPhone', async () => {
+    await request(app.getHttpServer())
+      .put('/profile/preferences/privacy')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ showPhone: false, showEmail: false, showLocation: false })
+      .expect(200);
+
+    const res = await request(app.getHttpServer())
+      .get(`/users/${owner.userId}`)
+      .set('Authorization', `Bearer ${viewer.token}`)
+      .expect(200);
+    expect(res.body.profile.displayPhone).toBeNull();
+  });
+
+  it('displayEmail set + showEmail=true -> stranger sees displayEmail, NOT account email', async () => {
+    await request(app.getHttpServer())
+      .patch('/users/me')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ displayEmail: DISPLAY_EMAIL })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .put('/profile/preferences/privacy')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ showPhone: false, showEmail: true, showLocation: false })
+      .expect(200);
+
+    const res = await request(app.getHttpServer())
+      .get(`/users/${owner.userId}`)
+      .set('Authorization', `Bearer ${viewer.token}`)
+      .expect(200);
+    expect(res.body.profile.displayEmail).toBe(DISPLAY_EMAIL);
+    expect(res.body.user.email).toBeUndefined();
+  });
+
+  it('clearing display fields + prefs permissive -> stranger sees NEITHER phone NOR email', async () => {
+    await request(app.getHttpServer())
+      .patch('/users/me')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ displayPhone: null, displayEmail: null })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .put('/profile/preferences/privacy')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ showPhone: true, showEmail: true, showLocation: true })
+      .expect(200);
+
+    const res = await request(app.getHttpServer())
+      .get(`/users/${owner.userId}`)
+      .set('Authorization', `Bearer ${viewer.token}`)
+      .expect(200);
+    expect(res.body.user.phone).toBeUndefined();
+    expect(res.body.user.email).toBeUndefined();
+    expect(res.body.profile.displayPhone).toBeNull();
+    expect(res.body.profile.displayEmail).toBeNull();
   });
 });

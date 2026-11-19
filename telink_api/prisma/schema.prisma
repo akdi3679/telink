@@ -75,6 +75,8 @@ model Profile {
   timeOfWeek  Int?      @map("time_of_week")       // 0-168 hours/week
   dateOfBirth DateTime? @map("date_of_birth") @db.Date
   address     String?
+  displayPhone String? @map("display_phone") // user-set public phone (not account)
+  displayEmail String? @map("display_email") // user-set public email (not account)
 
   // P3 additions (this slice)
   sexe               String?  // male | female | other | prefer_not_to_say

@@ -742,6 +742,10 @@ export class AuthService {
   async login(identifier: string, password: string, ctx: LoginContext = {}) {
     const id = identifier.trim();
     const isEmail = id.includes('@');
+    // Identifier may be email (contains @), phone (7-15 digits, optional +),
+    // or username (3-30 chars). All three are accepted.
+    const looksLikePhone = /^\+?\d{7,15}$/.test(id);
+    const looksLikeUsername = !isEmail && !looksLikePhone;
 
     const lockStatus = await this.lockout.isLocked(id);
     if (lockStatus.locked) {
@@ -751,10 +755,26 @@ export class AuthService {
       );
     }
 
-    const user = await this.prisma.user.findUnique({
+    let user = await this.prisma.user.findUnique({
       where: isEmail ? { email: id.toLowerCase() } : { phone: id },
       include: { profile: true },
     });
+
+    // Username fallback: if not found by email/phone and the identifier
+    // looks like a username, resolve it via Profile.username. No-op for
+    // email/phone identifiers.
+    if (!user && looksLikeUsername) {
+      const profile = await this.prisma.profile.findFirst({
+        where: { username: id.toLowerCase() },
+        select: { userId: true },
+      });
+      if (profile) {
+        user = await this.prisma.user.findUnique({
+          where: { id: profile.userId },
+          include: { profile: true },
+        });
+      }
+    }
 
     const dummyHash =
       '$argon2id$v=19$m=19456,t=2,p=1$ZHVtbXlkdW1teWR1bW15$0000000000000000000000000000000000000000000';
@@ -771,7 +791,7 @@ export class AuthService {
         ip: ctx.ip ?? null,
         userAgent: ctx.userAgent ?? null,
         details: {
-          identifierType: isEmail ? 'email' : 'phone',
+          identifierType: isEmail ? 'email' : looksLikePhone ? 'phone' : 'username',
           reason: 'bad_credentials',
           attempts: failResult.attempts,
         },

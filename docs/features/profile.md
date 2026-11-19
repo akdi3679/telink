@@ -416,3 +416,7 @@ Change avatar style — change dicebearCollection.notionists reference in avatar
 2026-10-12 — P3-S2-fix: Update DTOs all-optional. ProfileCompletionService collapsed from 14 parallel queries to 1 (Supabase pool timeout). Connection pool raised from 1 to 10.
 
 2026-10-11 — P3-S1: schema additions (timeOfWeek, dateOfBirth, address, lat, lng on Profile; 13 new tables). MedicalCryptoService (AES-256-GCM). GET /profile/me. GET /profile/completion (12 sections).
+
+## 10. Changelog
+
+- **2026-11-18** — **[M2] display phone/email separate from account credentials.** (see commit  for full detail)

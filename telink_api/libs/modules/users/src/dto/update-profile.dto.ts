@@ -2,6 +2,7 @@ import {
   IsArray,
   IsIn,
   IsOptional,
+  IsEmail,
   IsString,
   Length,
   MaxLength,
@@ -145,6 +146,19 @@ export class UpdateProfileDto {
   @IsString()
   @MaxLength(300)
   address?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^\+[1-9]\d{6,14}$/, {
+    message: 'displayPhone must be E.164 format (e.g. +21612345678)',
+  })
+  displayPhone?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @IsEmail()
+  @MaxLength(200)
+  displayEmail?: string | null;
 
   @IsOptional()
   @IsNumber()

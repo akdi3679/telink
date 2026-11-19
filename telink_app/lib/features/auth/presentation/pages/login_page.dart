@@ -32,7 +32,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final id = _identifier.text.trim();
     final pwd = _password.text;
     if (id.isEmpty || pwd.isEmpty) {
-      setState(() => _error = 'Enter email/phone and password');
+      setState(() => _error = 'Enter email, phone, or username and password');
       return;
     }
     setState(() {
@@ -42,7 +42,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     try {
       await ref.read(authProvider.notifier).login(id, pwd);
     } catch (e) {
-      setState(() => _error = 'Invalid email/phone or password');
+      setState(() => _error = 'Invalid credentials');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -112,7 +112,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 autofocus: true,
                 enabled: !busy,
                 decoration: const InputDecoration(
-                  labelText: 'Email or phone',
+                  labelText: 'Email, phone, or username',
                   border: OutlineInputBorder(),
                 ),
               ),

@@ -57,6 +57,8 @@ class Profile {
     final String? sexe; // male | female | other | prefer_not_to_say
     final String? photoPreset;
     final String? bannerPreset;
+    final String? displayPhone;
+    final String? displayEmail;
 
     const Profile({
       required this.firstName,
@@ -85,6 +87,8 @@ class Profile {
       this.sexe,
       this.photoPreset,
       this.bannerPreset,
+      this.displayPhone,
+      this.displayEmail,
     });
 
     factory Profile.fromJson(Map<String, dynamic> j) => Profile(
@@ -116,6 +120,8 @@ class Profile {
           sexe: j['sexe'] as String?,
           photoPreset: j['photoPreset'] as String?,
           bannerPreset: j['bannerPreset'] as String?,
+          displayPhone: j['displayPhone'] as String?,
+          displayEmail: j['displayEmail'] as String?,
         );
 
     Map<String, dynamic> toJson() => {
@@ -145,6 +151,8 @@ class Profile {
           'sexe': sexe,
           'photoPreset': photoPreset,
           'bannerPreset': bannerPreset,
+          'displayPhone': displayPhone,
+          'displayEmail': displayEmail,
         };
   }
 class AuthResult {

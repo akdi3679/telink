@@ -129,8 +129,9 @@ export class UsersService {
       status: baseUser.status,
       createdAt: baseUser.createdAt,
     };
-    if (showPhone) maskedUser.phone = baseUser.phone;
-    if (showEmail) maskedUser.email = baseUser.email;
+    // Account phone/email NEVER exposed publicly. The public profile only
+    // shows user-set display fields (below). This eliminates the credential
+    // leak that showed account login identifiers on stranger profiles.
 
     const maskedProfile = user.profile
       ? (() => {
@@ -151,6 +152,10 @@ export class UsersService {
                   lat: null,
                   lng: null,
                 }),
+            // Display fields gated by their matching prefs. If user left the
+            // field empty, it's null in DB → mobile hides the row.
+            ...(showPhone ? {} : { displayPhone: null }),
+            ...(showEmail ? {} : { displayEmail: null }),
           };
         })()
       : null;

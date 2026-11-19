@@ -49,13 +49,16 @@ class _Body extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = data.profile;
-    final u = data.user;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         const _Header('Contact'),
-        _row(Icons.email_outlined, 'Email', u.email),
-        _row(Icons.phone_outlined, 'Phone', u.phone),
+        // Display email/phone only — user-set fields, hidden when empty.
+        // Account email/phone (used for login) are NEVER shown on the profile.
+        if ((p?.displayEmail ?? '').isNotEmpty)
+          _row(Icons.email_outlined, 'Email', p!.displayEmail!),
+        if ((p?.displayPhone ?? '').isNotEmpty)
+          _row(Icons.phone_outlined, 'Phone', p!.displayPhone!),
         _row(Icons.location_city_outlined, 'City',
             (p?.city?.isNotEmpty ?? false) ? p!.city! : '—'),
         _row(Icons.public, 'Country',

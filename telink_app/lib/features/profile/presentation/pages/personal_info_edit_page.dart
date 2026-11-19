@@ -29,6 +29,8 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
   final _country = TextEditingController();
   final _address = TextEditingController();
   final _dateOfBirth = TextEditingController();
+  final _displayPhone = TextEditingController();
+  final _displayEmail = TextEditingController();
 
   String? _sexe;
 
@@ -71,7 +73,7 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
   void dispose() {
     for (final c in [
       _firstName, _lastName, _headline, _bio, _city, _country,
-      _address, _dateOfBirth, _blood, _weight, _height,
+      _address, _dateOfBirth, _displayPhone, _displayEmail, _blood, _weight, _height,
       _emergencyName, _emergencyPhone, _emergencyRelation,
       _allergies, _problem, _treatment, _note,
     ]) {
@@ -99,6 +101,8 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
     _city.text = p.city ?? '';
     _country.text = p.country ?? '';
     _address.text = p.address ?? '';
+    _displayPhone.text = p.displayPhone ?? '';
+    _displayEmail.text = p.displayEmail ?? '';
     _dateOfBirth.text = p.dateOfBirth?.toString().split(' ').first ?? '';
     _sexe = (p.sexe == 'male' || p.sexe == 'female') ? p.sexe : null;
     final avail = p.availabilityStatus ?? '';
@@ -265,6 +269,12 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
         'city': _city.text.trim(),
         'country': _country.text.trim(),
         'address': _address.text.trim(),
+        'displayPhone': _displayPhone.text.trim().isEmpty
+            ? null
+            : _displayPhone.text.trim(),
+        'displayEmail': _displayEmail.text.trim().isEmpty
+            ? null
+            : _displayEmail.text.trim(),
         if (_dateOfBirth.text.trim().isNotEmpty)
           'dateOfBirth': _dateOfBirth.text.trim(),
         if (_sexe != null) 'sexe': _sexe,
@@ -603,6 +613,26 @@ class _PersonalInfoEditPageState extends ConsumerState<PersonalInfoEditPage> {
               maxLines: 2,
               decoration: const InputDecoration(
                 labelText: 'Address', border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _displayPhone,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'Display phone',
+                hintText: 'Leave empty to hide from profile',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _displayEmail,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(
+                labelText: 'Display email',
+                hintText: 'Leave empty to hide from profile',
+                border: OutlineInputBorder(),
               ),
             ),
 
