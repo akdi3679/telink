@@ -174,15 +174,17 @@ describe('UsersService', () => {
     });
 
     it('stranger with no prefs row gets permissive defaults', async () => {
+      // New M2 contract: account email/phone NEVER exposed to strangers.
       prisma.user.findUnique.mockResolvedValue(fullUser);
       prisma.userPrivacyPrefs.findUnique.mockResolvedValue(null);
       const res: any = await service.getPublic('u-1', 'other-user');
-      expect(res.user.email).toBe('a@b.com');
-      expect(res.user.phone).toBe('+216');
+      expect(res.user.email).toBeUndefined();
+      expect(res.user.phone).toBeUndefined();
       expect(res.profile?.city).toBe('Tunis');
     });
 
     it('stranger with showEmail=false gets no email field', async () => {
+      // New M2 contract: account email/phone NEVER exposed to strangers.
       prisma.user.findUnique.mockResolvedValue(fullUser);
       prisma.userPrivacyPrefs.findUnique.mockResolvedValue({
         userId: 'u-1',
@@ -192,10 +194,11 @@ describe('UsersService', () => {
       });
       const res: any = await service.getPublic('u-1', 'other-user');
       expect(res.user.email).toBeUndefined();
-      expect(res.user.phone).toBe('+216');
+      expect(res.user.phone).toBeUndefined();
     });
 
     it('stranger with showPhone=false gets no phone field', async () => {
+      // New M2 contract: account email/phone NEVER exposed to strangers.
       prisma.user.findUnique.mockResolvedValue(fullUser);
       prisma.userPrivacyPrefs.findUnique.mockResolvedValue({
         userId: 'u-1',
@@ -205,7 +208,7 @@ describe('UsersService', () => {
       });
       const res: any = await service.getPublic('u-1', 'other-user');
       expect(res.user.phone).toBeUndefined();
-      expect(res.user.email).toBe('a@b.com');
+      expect(res.user.email).toBeUndefined();
     });
 
     it('stranger with showLocation=false gets null location fields', async () => {
