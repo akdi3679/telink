@@ -36,6 +36,22 @@ const csv = (name: string): string[] => {
   return v ? v.split(',').map((s) => s.trim()).filter(Boolean) : [];
 };
 
+const REQUIRED_IN_PROD = [
+  'JWT_SECRET',
+  'SIGNING_KEY_MASTER',
+  'MEDICAL_MASTER_KEY',
+];
+
+if (process.env.NODE_ENV === 'production') {
+  const missing = REQUIRED_IN_PROD.filter((k) => !process.env[k]);
+  if (missing.length) {
+    throw new Error(`Missing required secrets: ${missing.join(', ')}`);
+  }
+  if ((process.env.JWT_SECRET ?? '').length < 32) {
+    throw new Error('JWT_SECRET must be at least 32 characters');
+  }
+}
+
 export const rootConfig = registerAs('root', (): RootConfig => ({
   app: {
     nodeEnv: (process.env.NODE_ENV as AppConfig['nodeEnv']) ?? 'development',

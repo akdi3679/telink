@@ -1,40 +1,61 @@
-# Dependencies
-node_modules/
-.pnpm-store/
-
-# Env files (secrets)
+# ── SECRETS — never commit ──
 .env
 .env.local
+.env.*.local
+!.env.example
+*.pem
+*.key
+*.jks
+*.keystore
+key.properties
 
-# Build outputs
+# ── Node ──
+node_modules/
 dist/
 build/
-*.apk
-*.aab
+coverage/
+*.tsbuildinfo
+.pnpm-store/
 
-# Flutter
+# ── Flutter / Dart ──
 .dart_tool/
 .flutter-plugins
 .flutter-plugins-dependencies
+.packages/
+.pub-cache/
+*.g.dart
+*.freezed.dart
+*.drift.dart
 
-# Prisma local dev DB (unused but harmless)
-**/prisma/migrations/dev.db*
+# ── Android (machine-specific) ──
+**/android/local.properties
+**/android/.gradle/
+**/android/**/GeneratedPluginRegistrant.java
+captures/
 
-# IDE
+# ── iOS ──
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/ephemeral/
+**/ios/Flutter/Generated.xcconfig
+**/ios/Runner/GeneratedPluginRegistrant.*
+
+# ── Windows desktop ──
+**/windows/flutter/ephemeral/
+
+# ── Large data — re-download on setup (see RESTORE.md) ──
+telink_api/data/*.mmdb
+
+# ── Local scratch from our review sessions ──
+_sample/
+_bundle.md
+*.log
+
+# ── IDE / OS ──
 .idea/
 .vscode/
-*.swp
+.cursor/
+.fleet/
+*.iml
 .DS_Store
 Thumbs.db
-
-# Local data - ANCHORED TO REPO ROOT ONLY
-/data/
-*.mmdb
-
-# Diagnostic artifacts
-task5-dump.txt
-*.bak-*
-*.stray-*
-
-# Local backup files (agent-generated, never commit)
-*.bak.*

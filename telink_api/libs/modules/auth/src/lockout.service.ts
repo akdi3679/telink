@@ -21,46 +21,70 @@ export class LockoutService {
 
   constructor(private readonly redis: RedisService) {}
 
-  private keyFailed(id: string) {
-    return `lockout:failed:${id.toLowerCase()}`;
-  }
-  private keyLocked(id: string) {
-    return `lockout:locked:${id.toLowerCase()}`;
+  private key(kind: 'failed' | 'locked', scope: string, id: string) {
+    return `lockout:${kind}:${scope}:${id.toLowerCase()}`;
   }
 
-  async isLocked(identifier: string): Promise<LockStatus> {
+  // Two buckets: the typed identifier AND the resolved account.
+  // Without the account bucket, email / phone / username each get
+  // their own 5-attempt allowance against the same user.
+  private buckets(identifier: string, userId?: string | null) {
+    const list = [{ scope: 'id', id: identifier.trim().toLowerCase() }];
+    if (userId) list.push({ scope: 'u', id: userId });
+    return list;
+  }
+
+  private lockTtl(): number {
+    return Number(process.env.LOCKOUT_DURATION_SEC ?? 15 * 60);
+  }
+
+  async isLocked(
+    identifier: string,
+    userId?: string | null,
+  ): Promise<LockStatus> {
     try {
-      const ttl = await this.redis.client.ttl(this.keyLocked(identifier));
-      if (ttl > 0) return { locked: true, retryAfterSec: ttl };
-      return { locked: false };
+      const ttls = await Promise.all(
+        this.buckets(identifier, userId).map((b) =>
+          this.redis.client.ttl(this.key('locked', b.scope, b.id)),
+        ),
+      );
+      const max = Math.max(0, ...ttls);
+      return max > 0 ? { locked: true, retryAfterSec: max } : { locked: false };
     } catch (e) {
       this.logger.warn(`lockout.isLocked failed open: ${(e as Error).message}`);
       return { locked: false };
     }
   }
 
-  async recordFailure(identifier: string): Promise<FailureResult> {
+  async recordFailure(
+    identifier: string,
+    userId?: string | null,
+  ): Promise<FailureResult> {
     try {
-      const keyF = this.keyFailed(identifier);
-      const keyL = this.keyLocked(identifier);
+      let attempts = 0;
+      let locked = false;
 
-      const attempts = await this.redis.client.incr(keyF);
-      if (attempts === 1) {
-        await this.redis.client.expire(keyF, LOCKOUT_WINDOW_SEC);
+      for (const b of this.buckets(identifier, userId)) {
+        const kf = this.key('failed', b.scope, b.id);
+        const kl = this.key('locked', b.scope, b.id);
+
+        const n = await this.redis.client.incr(kf);
+        if (n === 1) await this.redis.client.expire(kf, LOCKOUT_WINDOW_SEC);
+        attempts = Math.max(attempts, n);
+
+        if (n >= LOCKOUT_MAX_ATTEMPTS) {
+          await this.redis.client.set(kl, '1', 'EX', this.lockTtl());
+          await this.redis.client.del(kf);
+          locked = true;
+        }
       }
 
-      if (attempts >= LOCKOUT_MAX_ATTEMPTS) {
-                await this.redis.client.set(
-          keyL,
-          '1',
-          'EX',
-          Number(process.env.LOCKOUT_DURATION_SEC ?? 15 * 60),
+      if (locked) {
+        this.logger.warn(
+          `Locked account userId=${userId ?? 'unknown'} identifier=${identifier}`,
         );
-        await this.redis.client.del(keyF);
-        this.logger.warn(`Locked account: ${identifier} (attempts=${attempts})`);
-        return { locked: true, attempts };
       }
-      return { locked: false, attempts };
+      return { locked, attempts };
     } catch (e) {
       this.logger.warn(
         `lockout.recordFailure failed open: ${(e as Error).message}`,
@@ -69,10 +93,19 @@ export class LockoutService {
     }
   }
 
-  async recordSuccess(identifier: string): Promise<void> {
+  async recordSuccess(
+    identifier: string,
+    userId?: string | null,
+  ): Promise<void> {
     try {
-      await this.redis.client.del(this.keyFailed(identifier));
-      await this.redis.client.del(this.keyLocked(identifier));
+      const keys: string[] = [];
+      for (const b of this.buckets(identifier, userId)) {
+        keys.push(
+          this.key('failed', b.scope, b.id),
+          this.key('locked', b.scope, b.id),
+        );
+      }
+      await this.redis.client.del(...keys);
     } catch (e) {
       this.logger.warn(
         `lockout.recordSuccess failed open: ${(e as Error).message}`,

@@ -5,9 +5,10 @@ import {
   PrismaService,
   EmailSender,
   EMAIL_SENDER,
-  BizErr,
+    BizErr,
+  BusinessException,
   TokenService,
-  SecurityEventWriter,
+    SecurityEventWriter,
   GeoService,
   RedisService,
   passwordHash as argonHash,
@@ -72,23 +73,45 @@ export class AuthService {
     @Inject(EMAIL_SENDER) private readonly email: EmailSender,
   ) {}
 
-  private get hmacSecret(): string {
-    return (
-      this.config.get<string>('JWT_SECRET') ??
-      'dev-only-change-me-in-production'
-    );
+   private get hmacSecret(): string {
+    const s = this.config.get<string>('JWT_SECRET');
+    if (!s) throw new Error('JWT_SECRET must be configured');
+    return s;
   }
-
   private hashCode(scope: string, value: string): string {
     return createHmac('sha256', this.hmacSecret)
       .update(`${scope}:${value}`)
       .digest('hex');
   }
 
-  private generateCode(): string {
+    private generateCode(): string {
     return String(randomInt(0, 1_000_000)).padStart(6, '0');
   }
 
+  /** E.164 or null. Tunisia-first per product constraints. */
+  private normalizePhone(raw: string): string | null {
+    const trimmed = (raw ?? '').trim();
+    if (!trimmed) return null;
+    const parsed = trimmed.startsWith('+')
+      ? parsePhoneNumber(trimmed)
+      : parsePhoneNumber(trimmed, 'TN');
+    return parsed?.isValid() ? parsed.number : null;
+  }
+
+  /** One password rule for signup AND change. */
+  private assertPasswordStrong(password: string): void {
+    if (typeof password !== 'string' || password.length < 10) {
+      throw BizErr.BadRequest('Password must be at least 10 characters');
+    }
+    if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+      throw BizErr.BadRequest('Password must contain a letter and a number');
+    }
+    if (isCommonPassword(password)) {
+      throw BizErr.BadRequest(
+        'This password is too common. Choose a stronger one.',
+      );
+    }
+  }
   private async sendOtpEmail(
     to: string,
     code: string,
@@ -111,7 +134,10 @@ export class AuthService {
     solution?: string,
     ctx: LoginContext = {},
   ) {
-    const normalizedPhone = phone.trim();
+       const normalizedPhone = this.normalizePhone(phone);
+    if (!normalizedPhone) {
+      throw BizErr.BadRequest('Invalid phone number');
+    }
     const normalizedEmail = email.trim().toLowerCase();
     const ip = ctx.ip ?? null;
 
@@ -451,14 +477,9 @@ export class AuthService {
     });
     if (existing) throw BizErr.Conflict('Account already exists');
 
-    if (isCommonPassword(password)) {
-      throw BizErr.BadRequest(
-        'This password is too common. Choose a stronger one.',
-      );
-    }
+       this.assertPasswordStrong(password);
 
     const passwordHash = await argonHash(password);
-
     const user = await this.prisma.user.create({
       data: {
         phone: pending.phone,
@@ -535,8 +556,9 @@ export class AuthService {
         );
       }
       remaining = 3 - count;
-    } catch (e) {
-      if ((e as { status?: number }).status === 429) throw e;
+      } catch (e) {
+      // BusinessException exposes `.code`, not `.status`.
+      if (e instanceof BusinessException) throw e;
       this.logger.warn(
         `resend rate limit failed: ${(e as Error).message}`,
       );
@@ -635,14 +657,9 @@ export class AuthService {
     });
     if (existing) throw BizErr.Conflict('Account already exists');
 
-    if (isCommonPassword(input.password)) {
-      throw BizErr.BadRequest(
-        'This password is too common. Choose a stronger one.',
-      );
-    }
+        this.assertPasswordStrong(input.password);
 
     const passwordHash = await argonHash(input.password);
-
     const MAX_ATTEMPTS = 5;
     const user = await (async () => {
       for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
@@ -740,12 +757,15 @@ export class AuthService {
 
   // ── Login ─────────────────────────────────────────────────
   async login(identifier: string, password: string, ctx: LoginContext = {}) {
-    const id = identifier.trim();
-    const isEmail = id.includes('@');
-    // Identifier may be email (contains @), phone (7-15 digits, optional +),
-    // or username (3-30 chars). All three are accepted.
-    const looksLikePhone = /^\+?\d{7,15}$/.test(id);
-    const looksLikeUsername = !isEmail && !looksLikePhone;
+      const raw = identifier.trim();
+    const isEmail = raw.includes('@');
+    const e164 = isEmail ? null : this.normalizePhone(raw);
+    const id = isEmail ? raw.toLowerCase() : (e164 ?? raw.toLowerCase());
+    const identifierType: 'email' | 'phone' | 'username' = isEmail
+      ? 'email'
+      : e164
+        ? 'phone'
+        : 'username';
 
     const lockStatus = await this.lockout.isLocked(id);
     if (lockStatus.locked) {
@@ -756,16 +776,13 @@ export class AuthService {
     }
 
     let user = await this.prisma.user.findUnique({
-      where: isEmail ? { email: id.toLowerCase() } : { phone: id },
+      where: isEmail ? { email: id } : e164 ? { phone: e164 } : { phone: id },
       include: { profile: true },
     });
 
-    // Username fallback: if not found by email/phone and the identifier
-    // looks like a username, resolve it via Profile.username. No-op for
-    // email/phone identifiers.
-    if (!user && looksLikeUsername) {
+    if (!user && identifierType === 'username') {
       const profile = await this.prisma.profile.findFirst({
-        where: { username: id.toLowerCase() },
+        where: { username: id },
         select: { userId: true },
       });
       if (profile) {
@@ -776,6 +793,17 @@ export class AuthService {
       }
     }
 
+    // Second check against the resolved account: email, phone and
+    // username must share one lockout budget.
+    if (user) {
+      const accountLock = await this.lockout.isLocked(id, user.id);
+      if (accountLock.locked) {
+        throw BizErr.Locked(
+          accountLock.retryAfterSec ??
+            Number(process.env.LOCKOUT_DURATION_SEC ?? 15 * 60),
+        );
+      }
+    }
     const dummyHash =
       '$argon2id$v=19$m=19456,t=2,p=1$ZHVtbXlkdW1teWR1bW15$0000000000000000000000000000000000000000000';
     const ok = user
@@ -783,16 +811,16 @@ export class AuthService {
       : await argonVerify(dummyHash, password).catch(() => false);
 
     if (!user || !ok) {
-      const failResult = await this.lockout.recordFailure(id);
-      await this.events.write({
+      const failResult = await this.lockout.recordFailure(id, user?.id ?? null);
+            await this.events.write({
         userId: user?.id ?? null,
         action: 'auth.login.failed',
         deviceId: ctx.deviceId ?? null,
         ip: ctx.ip ?? null,
         userAgent: ctx.userAgent ?? null,
         details: {
-          identifierType: isEmail ? 'email' : looksLikePhone ? 'phone' : 'username',
-          reason: 'bad_credentials',
+          identifierType,
+                    reason: 'bad_credentials',
           attempts: failResult.attempts,
         },
       });
@@ -815,8 +843,7 @@ export class AuthService {
       throw BizErr.Forbidden('Account is not active');
     }
 
-    await this.lockout.recordSuccess(id);
-
+    await this.lockout.recordSuccess(id, user.id);
     const geoLookup = this.geo.lookup(ctx.ip ?? null);
     ctx.geoCity = geoLookup.city;
     ctx.geoCountry = geoLookup.country;
@@ -950,10 +977,12 @@ export class AuthService {
     const ok = await argonVerify(user.passwordHash, currentPassword).catch(
       () => false,
     );
-    if (!ok) throw BizErr.Unauthorized('Current password is incorrect');
+        if (!ok) throw BizErr.Unauthorized('Current password is incorrect');
+
+    this.assertPasswordStrong(newPassword);
 
     const newHash = await argonHash(newPassword);
-    await this.prisma.user.update({
+        await this.prisma.user.update({
       where: { id: userId },
       data: { passwordHash: newHash },
     });
@@ -1121,7 +1150,7 @@ export class AuthService {
         geoLat: { not: null },
         geoLng: { not: null },
       },
-      orderBy: { createdAt: 'desc' },
+           orderBy: { lastSeenAt: 'desc' },
       select: {
         id: true,
         geoLat: true,
@@ -1129,9 +1158,10 @@ export class AuthService {
         geoCity: true,
         geoCountry: true,
         createdAt: true,
+        lastSeenAt: true,
       },
     });
-    if (!previous || previous.geoLat == null || previous.geoLng == null) return;
+        if (!previous || previous.geoLat == null || previous.geoLng == null) return;
 
     const distanceKm = this.haversineKm(
       Number(previous.geoLat),
@@ -1141,8 +1171,8 @@ export class AuthService {
     );
     if (distanceKm < IMPOSSIBLE_TRAVEL_MIN_KM) return;
 
-    const elapsedMs = Date.now() - previous.createdAt.getTime();
-    const elapsedHours = Math.max(elapsedMs / (1000 * 60 * 60), 1 / 3600);
+    const elapsedMs = Date.now() - previous.lastSeenAt.getTime();
+        const elapsedHours = Math.max(elapsedMs / (1000 * 60 * 60), 1 / 3600);
     const speedKmh = distanceKm / elapsedHours;
 
     if (speedKmh <= IMPOSSIBLE_TRAVEL_KMH) return;

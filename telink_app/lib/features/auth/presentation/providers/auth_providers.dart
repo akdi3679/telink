@@ -81,21 +81,13 @@ class AuthNotifier extends AsyncNotifier<AuthResult?> {
   }
 
   Future<void> login(String identifier, String password) async {
-    state = const AsyncLoading();
-
-    // Only the actual login call can fail the login. Nothing else.
-    final AuthResult result;
-    try {
-      result = await ref
-          .read(authRepositoryProvider)
-          .login(identifier, password);
-    } catch (e, st) {
-      state = AsyncError(e, st);
-      rethrow;
-    }
-
-    // Login succeeded. Set state and fire DPoP registration
-    // asynchronously so it can never change the login result.
+    // Do NOT set state = AsyncLoading on login. The router watches this
+    // provider and interprets isLoading as "auth check in progress" —
+    // it would redirect to /splash then /welcome, discarding the error.
+    // LoginPage tracks button state via its local _loading flag.
+    final AuthResult result = await ref
+        .read(authRepositoryProvider)
+        .login(identifier, password);
     state = AsyncData(result);
     _registerDpopAfterAuth();
   }

@@ -1,7 +1,6 @@
 import {
   CanActivate,
   ExecutionContext,
-  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -65,11 +64,8 @@ export class JwtAuthGuard implements CanActivate {
     req.user = payload;
 
     // ── Profile-completion gate ─────────────────────────────────
-    // Runs FIRST, before any DPoP early returns, so it can never be
-    // skipped by a disabled DPoP configuration. Whitelisted routes
-    // (via @SkipProfileCheck() decorator or the path allowlist below)
-    // are exempt so the client can render the completion screen.
-    if (payload.scope === 'access' && payload.profileCompleted === false) {
+    // Fail-closed: a missing claim is treated as incomplete.
+    if (payload.scope !== 'signup' && payload.profileCompleted !== true) {
       const skip = this.reflector.getAllAndOverride<boolean>(
         SKIP_PROFILE_CHECK_KEY,
         [context.getHandler(), context.getClass()],
@@ -83,14 +79,43 @@ export class JwtAuthGuard implements CanActivate {
       }
     }
 
-    // ── DPoP exemptions ─────────────────────────────────────────
+    // Signup tokens have no session — nothing to bind.
+    if (payload.scope === 'signup') return true;
+
+    // ── SESSION VALIDATION — ALWAYS ─────────────────────────────
+    // This runs BEFORE the DPOP_ENFORCED check. Revocation must be
+    // real even when DPoP is off: replay detection, password change,
+    // "sign out everywhere", and account deletion all revoke sessions.
+    if (!payload.sessionId) {
+      throw new UnauthorizedException('Token has no session');
+    }
+
+    const session = await this.prisma.session.findUnique({
+      where: { id: payload.sessionId },
+      select: {
+        revokedAt: true,
+        expiresAt: true,
+        dpopPublicKeyJwk: true,
+        user: { select: { status: true } },
+      },
+    });
+
+    if (!session || session.revokedAt) {
+      throw new UnauthorizedException('Session not found or revoked');
+    }
+    if (session.expiresAt.getTime() <= Date.now()) {
+      throw new UnauthorizedException('Session expired');
+    }
+    if (session.user.status !== 'active') {
+      throw new UnauthorizedException('Account is not active');
+    }
+
+    // ── DPoP ────────────────────────────────────────────────────
     const exempt = this.reflector.getAllAndOverride<boolean>(DPOP_EXEMPT_KEY, [
       context.getHandler(),
       context.getClass(),
     ]);
     if (exempt) return true;
-
-    if (payload.scope === 'signup') return true;
 
     const enforced = process.env.DPOP_ENFORCED === 'true';
     if (!enforced) return true;
@@ -98,17 +123,6 @@ export class JwtAuthGuard implements CanActivate {
     const proof = (req.headers['dpop'] as string | undefined) ?? undefined;
     if (!proof) {
       throw new UnauthorizedException('DPoP proof required');
-    }
-
-    if (!payload.sessionId) {
-      throw new UnauthorizedException('DPoP requires a session');
-    }
-
-    const session = await this.prisma.session.findUnique({
-      where: { id: payload.sessionId },
-    });
-    if (!session || session.revokedAt) {
-      throw new UnauthorizedException('Session not found or revoked');
     }
 
     const expectedJwk = session.dpopPublicKeyJwk as JWK | null;
@@ -126,9 +140,9 @@ export class JwtAuthGuard implements CanActivate {
         expectedJwk,
       });
     } catch (e) {
-      throw new UnauthorizedException(
-        `DPoP verification failed: ${(e as Error).message}`,
-      );
+      // Log detail server-side; do not hand it to the caller.
+      console.warn(`DPoP verification failed: ${(e as Error).message}`);
+      throw new UnauthorizedException('DPoP verification failed');
     }
 
     return true;

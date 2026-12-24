@@ -33,7 +33,7 @@ class ProfileHeader extends StatelessWidget {
 
     final displayName = (p == null ||
             (p.firstName.trim().isEmpty && p.lastName.trim().isEmpty))
-        ? u.phone
+        ? ((p?.username?.isNotEmpty ?? false) ? '@${p!.username}' : 'User')
         : '${p.firstName} ${p.lastName}'.trim();
 
     final nickname = data.associatedNames.isNotEmpty
@@ -217,8 +217,12 @@ class ProfileHeader extends StatelessWidget {
                 children: [
                   if (location.isNotEmpty)
                     _MetaItem(icon: Icons.location_on_outlined, text: location),
-                  _MetaItem(icon: Icons.email_outlined, text: u.email),
-                  _MetaItem(icon: Icons.phone_outlined, text: u.phone),
+                  // Account email/phone are NEVER shown on the profile.
+                  // Only user-set display fields, hidden when empty (M2).
+                  if ((p?.displayEmail ?? '').isNotEmpty)
+                    _MetaItem(icon: Icons.email_outlined, text: p!.displayEmail!),
+                  if ((p?.displayPhone ?? '').isNotEmpty)
+                    _MetaItem(icon: Icons.phone_outlined, text: p!.displayPhone!),
                 ],
               ),
               const SizedBox(height: 10),

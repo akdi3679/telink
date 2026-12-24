@@ -213,15 +213,8 @@ export class AuthController {
     if (!body?.currentPassword || !body?.newPassword) {
       throw BizErr.BadRequest('currentPassword and newPassword required');
     }
-    if (
-      body.newPassword.length < 8 ||
-      !/[A-Za-z]/.test(body.newPassword) ||
-      !/\d/.test(body.newPassword)
-    ) {
-      throw BizErr.BadRequest(
-        'Password must be at least 8 characters and contain a letter and a number',
-      );
-    }
+       // Password strength is enforced in AuthService.assertPasswordStrong
+    // so signup and change can never diverge.
     return this.auth.changePassword(
       user.sub,
       body.currentPassword,

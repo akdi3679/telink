@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { createHmac } from 'crypto';
 import { PrismaService } from '../database/prisma.service';
+import { computeSecurityEventSignature } from './security-event-writer.service';
 
 export interface ListFilters {
   userId?: string;
@@ -22,39 +22,13 @@ export class SecurityEventService {
   ) {}
 
   private get secret(): string {
-    return (
-      this.config.get<string>('JWT_SECRET') ??
-      'dev-only-change-me-in-production'
-    );
-  }
-
-  private recomputeSignature(event: {
-    userId: string | null;
-    sessionId: string | null;
-    action: string;
-    deviceId: string | null;
-    ip: string | null;
-    userAgent: string | null;
-    details: unknown;
-    createdAt: Date;
-  }): string {
-    const detailsJson = JSON.stringify(event.details ?? {});
-    return createHmac('sha256', this.secret)
-      .update(
-        [
-          event.userId,
-          event.sessionId,
-          event.action,
-          event.deviceId,
-          event.ip,
-          event.userAgent,
-          detailsJson,
-          event.createdAt.toISOString(),
-        ]
-          .map((p) => p ?? '')
-          .join('|'),
-      )
-      .digest('hex');
+    const s =
+      this.config.get<string>('AUDIT_SIGNING_KEY') ??
+      this.config.get<string>('JWT_SECRET');
+    if (!s) {
+      throw new Error('AUDIT_SIGNING_KEY or JWT_SECRET must be configured');
+    }
+    return s;
   }
 
   async list(filters: ListFilters) {
@@ -71,11 +45,11 @@ export class SecurityEventService {
     const limit = Math.min(Math.max(filters.limit, 1), 200);
     const items = await this.prisma.securityEvent.findMany({
       where,
-      orderBy: { createdAt: 'desc' },
+      // id is a tiebreaker: createdAt alone is not unique, and cursor
+      // pagination over a non-unique sort can skip or repeat rows.
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
-      ...(filters.cursor
-        ? { cursor: { id: filters.cursor }, skip: 1 }
-        : {}),
+      ...(filters.cursor ? { cursor: { id: filters.cursor }, skip: 1 } : {}),
     });
 
     const hasMore = items.length > limit;
@@ -91,16 +65,21 @@ export class SecurityEventService {
     });
     if (!event) return { valid: false, reason: 'not_found' };
 
-    const expected = this.recomputeSignature({
-      userId: event.userId,
-      sessionId: event.sessionId,
-      action: event.action,
-      deviceId: event.deviceId,
-      ip: event.ip,
-      userAgent: event.userAgent,
-      details: event.details,
-      createdAt: event.createdAt,
-    });
+    const expected = computeSecurityEventSignature(
+      {
+        userId: event.userId,
+        sessionId: event.sessionId,
+        action: event.action,
+        deviceId: event.deviceId,
+        ip: event.ip,
+        userAgent: event.userAgent,
+        geoCity: event.geoCity,
+        geoCountry: event.geoCountry,
+        details: event.details,
+        createdAt: event.createdAt,
+      },
+      this.secret,
+    );
 
     return {
       valid: expected === event.signature,
@@ -115,7 +94,9 @@ export class SecurityEventService {
     const result = await this.prisma.securityEvent.deleteMany({
       where: { createdAt: { lt: cutoff } },
     });
-    this.logger.log(`Pruned ${result.count} security events older than ${days} days`);
+    this.logger.log(
+      `Pruned ${result.count} security events older than ${days} days`,
+    );
     return result.count;
   }
 }
