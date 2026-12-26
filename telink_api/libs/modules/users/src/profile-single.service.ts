@@ -74,8 +74,10 @@ export class ProfileSingleService {
   private applyVisibilityDefaults(
     stored: Record<string, string>,
   ): Record<string, string> {
+    // All medical fields default to private. Health data is GDPR Art. 9
+    // special-category — the user must explicitly opt-in to make it public.
     const defaults: Record<string, string> = {
-      blood: 'public',
+      blood: 'private',
       organDonor: 'private',
       allergies: 'private',
       emergencyName: 'private',

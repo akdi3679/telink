@@ -29,3 +29,10 @@ process.env.MEDICAL_MASTER_KEY =
 // Proof-of-work off in tests by default. signup-hardening.e2e-spec.ts
 // explicitly toggles POW_ENFORCED=true to verify the enforcement path.
 process.env.POW_ENFORCED = 'false';
+
+// Short lockout so lockout tests don't wait 15 minutes. Read at call time
+// by auth.constants, but set here so it's guaranteed before any import.
+process.env.LOCKOUT_DURATION_SEC = '5';
+
+// Second signal required by authThrottle(). Never set this outside tests.
+process.env.THROTTLE_BYPASS = 'true';

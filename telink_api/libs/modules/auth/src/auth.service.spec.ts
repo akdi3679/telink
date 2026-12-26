@@ -138,7 +138,7 @@ describe('AuthService', () => {
       prisma.pendingSignup.count.mockResolvedValue(0);
       prisma.pendingSignup.create.mockResolvedValue({ id: 'p-1' });
 
-      const result = await service.signupStart('+21612345678', 'a@b.com');
+      const result = await service.signupStart('+21622345678', 'a@b.com');
 
       expect(result).toMatchObject({ signupId: 'p-1' });
       expect(email.send).toHaveBeenCalledTimes(1);
@@ -152,7 +152,7 @@ describe('AuthService', () => {
       prisma.user.findUnique
         .mockResolvedValueOnce({ id: 'u-1' })
         .mockResolvedValueOnce(null);
-      const res = await service.signupStart('+21612345678', 'a@b.com');
+      const res = await service.signupStart('+21622345678', 'a@b.com');
       expect(res.signupId).toBeDefined();
       expect(String(res.signupId)).toMatch(/^[0-9a-f-]{36}$/i);
     });
@@ -161,7 +161,7 @@ describe('AuthService', () => {
       prisma.user.findUnique
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce({ id: 'u-2' });
-      const res = await service.signupStart('+21612345678', 'a@b.com');
+      const res = await service.signupStart('+21622345678', 'a@b.com');
       expect(res.signupId).toBeDefined();
       expect(String(res.signupId)).toMatch(/^[0-9a-f-]{36}$/i);
     });
@@ -170,7 +170,7 @@ describe('AuthService', () => {
       prisma.user.findUnique.mockResolvedValue(null);
       prisma.pendingSignup.count.mockResolvedValue(3);
       await expect(
-        service.signupStart('+21612345678', 'a@b.com'),
+        service.signupStart('+21622345678', 'a@b.com'),
       ).rejects.toThrow(/Too many signup attempts/);
     });
   });
@@ -182,7 +182,7 @@ describe('AuthService', () => {
       prisma.pendingSignup.findUnique.mockResolvedValue({
         id: 'p-1',
         email: 'a@b.com',
-        phone: '+21612345678',
+        phone: '+21622345678',
         codeHash,
         attempts: 0,
         expiresAt: new Date(Date.now() + 60_000),

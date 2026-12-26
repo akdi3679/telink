@@ -30,6 +30,20 @@ import {
 } from './dto';
 import { RequireStepUp, StepUpGuard } from './stepup.guard';
 
+// Route-level @Throttle() decorators override global config. To make tests
+// work without hitting rate limits, we use test-aware limits here.
+// setup-env.ts runs via Jest setupFiles BEFORE this module loads, so
+// NODE_ENV is already 'test' when these decorators evaluate.
+// Bypass requires BOTH signals. A stray NODE_ENV=test in a deployed
+// environment must never open auth endpoints to unlimited attempts.
+// THROTTLE_BYPASS is set only in test/setup-env.ts.
+const THROTTLE_BYPASS =
+  process.env.NODE_ENV === 'test' && process.env.THROTTLE_BYPASS === 'true';
+
+const authThrottle = (limit: number, ttl = 60_000) =>
+  Throttle({ default: { limit: THROTTLE_BYPASS ? 100_000 : limit, ttl } });
+
+  
 function resolveClientIp(
   realIp: string | undefined,
   testIp: string | undefined,
@@ -66,7 +80,7 @@ export class AuthController {
   // ── Signup (new 4-step flow) ──────────────────────────────
 
   @Post('signup/start')
-  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @authThrottle(3)
   @HttpCode(201)
   signupStart(
     @Body() dto: SignupStartDto,
@@ -87,7 +101,7 @@ export class AuthController {
   }
 
   @Post('signup/verify-code')
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+ @authThrottle(10)
   @HttpCode(201)
   signupVerifyCode(
     @Body() dto: SignupVerifyCodeDto,
@@ -101,7 +115,7 @@ export class AuthController {
   }
 
   @Post('signup/set-password')
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+ @authThrottle(5)
   @HttpCode(201)
   signupSetPassword(
     @Body() dto: SignupSetPasswordDto,
@@ -115,7 +129,7 @@ export class AuthController {
   }
 
   @Post('signup/resend-code')
-  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+ @authThrottle(3)
   @HttpCode(200)
   signupResendCode(
     @Body() body: { signupId: string },
@@ -134,14 +148,14 @@ export class AuthController {
   // ── Signup (legacy — kept for backward compat) ────────────
 
   @Post('signup/verify-email')
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+ @authThrottle(10)
   @HttpCode(201)
   signupVerifyEmail(@Body() dto: SignupVerifyEmailDto) {
     return this.auth.signupVerifyEmail(dto.signupId, dto.code);
   }
 
   @Post('signup/complete')
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+@authThrottle(5)
   @HttpCode(201)
   signupComplete(@Body() dto: SignupCompleteDto) {
     return this.auth.signupComplete(dto);
@@ -150,7 +164,7 @@ export class AuthController {
   // ── Login / refresh ───────────────────────────────────────
 
   @Post('login')
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+ @authThrottle(5)
   @HttpCode(200)
   login(
     @Body() dto: LoginDto,
@@ -165,7 +179,7 @@ export class AuthController {
   }
 
   @Post('refresh')
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @authThrottle(10)
   @HttpCode(200)
   async refresh(
     @Body() body: { refreshToken: string },
@@ -203,7 +217,7 @@ export class AuthController {
   // ── Session ───────────────────────────────────────────────
 
   @Post('password/change')
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @authThrottle(5)
   @HttpCode(200)
   @UseGuards(JwtAuthGuard, SameDeviceGuard)
   async changePassword(

@@ -20,15 +20,16 @@ export interface IssueContext {
   geoLng?: number | null;
 }
 
+/**
+ * TokenService issues refresh tokens + sessions only.
+ * Access tokens are JWTs signed by AuthService — never issued here.
+ */
 export interface IssuedTokens {
-  accessToken: string;
   refreshToken: string;
-  accessExpiresAt: Date;
   refreshExpiresAt: Date;
   sessionId: string;
 }
 
-const ACCESS_TTL_SECONDS = 15 * 60;
 const REFRESH_TTL_SECONDS = 30 * 24 * 60 * 60;
 
 @Injectable()
@@ -41,12 +42,7 @@ export class TokenService {
     private readonly events: SecurityEventWriter,
   ) {}
 
-  private get secret(): string {
-    return (
-      this.config.get<string>('JWT_SECRET') ??
-      'dev-only-change-me-in-production'
-    );
-  }
+ 
 
   private generateOpaque(): string {
     return randomBytes(32).toString('base64url');
@@ -56,14 +52,14 @@ export class TokenService {
     return createHash('sha256').update(token).digest('hex');
   }
 
-  async issueTokens(
+   async issueTokens(
     ctx: IssueContext,
     sessionId?: string,
   ): Promise<IssuedTokens> {
-    const accessToken = this.generateOpaque();
-    const refreshToken = this.generateOpaque();
+    // Access token is a JWT signed by AuthService; we don't generate it here.
+    // Only the refresh token (opaque, hashed in DB) is issued by this service.
+       const refreshToken = this.generateOpaque();
     const now = Date.now();
-    const accessExpiresAt = new Date(now + ACCESS_TTL_SECONDS * 1000);
     const refreshExpiresAt = new Date(now + REFRESH_TTL_SECONDS * 1000);
 
     let sid = sessionId;
@@ -101,14 +97,7 @@ export class TokenService {
         expiresAt: refreshExpiresAt,
       },
     });
-
-    return {
-      accessToken,
-      refreshToken,
-      accessExpiresAt,
-      refreshExpiresAt,
-      sessionId: sid,
-    };
+       return { refreshToken, refreshExpiresAt, sessionId: sid };
   }
 
   async rotate(

@@ -25,19 +25,21 @@ import { HealthModule } from './health/health.module';
   imports: [
     ConfigModule.forRoot({ isGlobal: true, cache: true }),
 
+       // Single production config. Route-level @Throttle() overrides these
+    // named limits. Test suites that make many sequential auth calls
+    // disable the guard per-suite via overrideGuard(ThrottlerGuard) —
+    // NOT by weakening this config, which route overrides would ignore.
+        // Production-only config. Route-level @Throttle() decorators override
+    // these limits per-endpoint. Test mode is handled in each controller
+    // via the authThrottle() helper, not here.
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: () => {
-        // Disabled in test mode so e2e suites can hit endpoints freely.
-        if (process.env.NODE_ENV === 'test') return [];
-        return [
-          { name: 'default', ttl: 60_000, limit: 100 },
-          { name: 'short', ttl: 1000, limit: 10 },
-          { name: 'medium', ttl: 60_000, limit: 60 },
-        ];
-      },
+      useFactory: () => [
+        { name: 'default', ttl: 60_000, limit: 100 },
+        { name: 'short', ttl: 1000, limit: 10 },
+        { name: 'medium', ttl: 60_000, limit: 60 },
+      ],
     }),
-
     CoreConfigModule,
     PrismaModule,
     RedisModule,

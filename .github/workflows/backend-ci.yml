@@ -1,0 +1,106 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'telink_api/**'
+      - '.github/workflows/backend-ci.yml'
+  pull_request:
+    paths:
+      - 'telink_api/**'
+      - '.github/workflows/backend-ci.yml'
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: telink_api
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: telink_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/telink_test?schema=public
+      REDIS_HOST: localhost
+      REDIS_PORT: '6379'
+      REDIS_URL: redis://localhost:6379
+      APP_URL: http://localhost:3000
+      APP_CORS_ORIGINS: http://localhost:8080
+      # Test-only values. Never used in production.
+      JWT_SECRET: ci-test-secret-not-for-production-32chars
+      MEDICAL_MASTER_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      SIGNING_KEY_MASTER: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      DPOP_ENFORCED: 'false'
+      STEPUP_ENFORCED: 'false'
+      POW_ENFORCED: 'false'
+      OIDC_MODE: legacy
+      WEBAUTHN_RP_ID: localhost
+      WEBAUTHN_RP_NAME: Telink
+      WEBAUTHN_ORIGIN: http://localhost:8080
+      LOG_LEVEL: warn
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Enable pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@12.4.2 --activate
+          pnpm --version
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm prisma:generate
+
+      - name: Apply migrations
+        run: pnpm prisma:deploy
+
+      - name: Load ESCO job titles
+        # Required: profile-complete tests resolve jobTitle against this table.
+        run: pnpm ts-node scripts/load-esco.ts
+
+      - name: Build
+        run: pnpm build
+
+      - name: Lint
+        # Non-blocking initially — pre-existing warnings shouldn't redden day one.
+        # Flip to blocking once the baseline is clean.
+        continue-on-error: true
+        run: pnpm lint
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: E2E tests
+        run: pnpm test:e2e

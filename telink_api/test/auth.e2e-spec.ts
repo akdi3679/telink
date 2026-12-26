@@ -3,7 +3,7 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule } from '../apps/api/src/app.module';
 import { PrismaService } from '@telink/core';
-
+import { ThrottlerGuard } from '@nestjs/throttler';
 jest.setTimeout(180000);
 
 const rand = () => String(Math.floor(Math.random() * 1_000_000)).padStart(6, '0');
@@ -20,9 +20,11 @@ describe('Auth (e2e)', () => {
 
   beforeAll(async () => {
     process.env.NODE_ENV = 'test';
-    const moduleRef = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
+   
+        const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideGuard(ThrottlerGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
     app = moduleRef.createNestApplication();
     app.useGlobalPipes(
       new ValidationPipe({
@@ -69,11 +71,8 @@ describe('Auth (e2e)', () => {
   it('POST /auth/signup/verify-email with wrong code Ã¢â€ â€™ 500-ish', async () => {
     await request(app.getHttpServer())
       .post('/auth/signup/verify-email')
-      .send({ signupId, code: '000000' })
-      .expect((r) => {
-        if (r.status === 201) throw new Error('expected failure');
-      });
-  });
+            .send({ signupId, code: '000000' })
+      .expect(401);  });
 
   it('POST /auth/signup/verify-email with right code Ã¢â€ â€™ 201 with signupToken', async () => {
     // Pull the code from the pending row (email is console in dev)
@@ -150,11 +149,9 @@ describe('Auth (e2e)', () => {
   it('POST /auth/login with wrong password Ã¢â€ â€™ non-2xx', async () => {
     await request(app.getHttpServer())
       .post('/auth/login')
-      .send({ identifier: TEST_EMAIL, password: 'WrongPass9' })
-      .expect((r) => {
-        if (r.status === 200) throw new Error('expected failure');
-      });
-  });
+            .send({ identifier: TEST_EMAIL, password: 'WrongPass9' })
+      .expect(401);
+        });
 
   it('POST /auth/signup/start with taken phone returns 201 + signupId (enumeration defense)', async () => {
     const res = await request(app.getHttpServer())

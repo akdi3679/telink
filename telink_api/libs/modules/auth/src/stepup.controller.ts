@@ -8,7 +8,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { CurrentUser, JwtAuthGuard, JwtPayload } from '@telink/core';
+import { CurrentUser, JwtAuthGuard, JwtPayload, SameDeviceGuard } from '@telink/core';
 import { StepUpService } from './stepup.service';
 import {
   RequireStepUpIfEnrolled,
@@ -23,12 +23,13 @@ export class StepUpController {
   /**
    * Enroll or replace security questions.
    *
-   * First-time enrollment is always allowed. Changing existing questions
-   * requires step-up verification first (protected by StepUpGuard when
-   * the user already has 3 questions).
+   * First-time enrollment is always allowed but requires SameDeviceGuard
+   * (only the device that created the session can enroll). Changing existing
+   * questions requires step-up verification first (protected by StepUpGuard
+   * when the user already has 3 questions).
    */
   @Post('questions/enroll')
-  @UseGuards(StepUpGuard)
+  @UseGuards(SameDeviceGuard, StepUpGuard)
   @RequireStepUpIfEnrolled()
   @HttpCode(200)
   async enroll(
@@ -72,7 +73,13 @@ export class StepUpController {
     });
   }
 
+  /**
+   * Record biometric factor. Informational only — does not elevate the
+   * session by itself. Gated by SameDeviceGuard so only the session-owning
+   * device can claim biometric was presented.
+   */
   @Post('biometric')
+  @UseGuards(SameDeviceGuard)
   @HttpCode(200)
   async biometric(
     @CurrentUser() user: JwtPayload,

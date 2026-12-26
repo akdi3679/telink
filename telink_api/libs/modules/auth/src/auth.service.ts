@@ -92,10 +92,15 @@ export class AuthService {
   private normalizePhone(raw: string): string | null {
     const trimmed = (raw ?? '').trim();
     if (!trimmed) return null;
-    const parsed = trimmed.startsWith('+')
-      ? parsePhoneNumber(trimmed)
-      : parsePhoneNumber(trimmed, 'TN');
-    return parsed?.isValid() ? parsed.number : null;
+    try {
+      const parsed = trimmed.startsWith('+')
+        ? parsePhoneNumber(trimmed)
+        : parsePhoneNumber(trimmed, 'TN');
+      return parsed?.isValid() ? parsed.number : null;
+    } catch {
+      // Not a parseable phone number (e.g. a username) — caller decides.
+      return null;
+    }
   }
 
   /** One password rule for signup AND change. */
@@ -757,9 +762,13 @@ export class AuthService {
 
   // ── Login ─────────────────────────────────────────────────
   async login(identifier: string, password: string, ctx: LoginContext = {}) {
-      const raw = identifier.trim();
+        const raw = identifier.trim();
     const isEmail = raw.includes('@');
-    const e164 = isEmail ? null : this.normalizePhone(raw);
+    // Fast-path: only run the (throwing) phone parser when the string
+    // looks like a phone. This also protects against future libphonenumber
+    // regressions on odd inputs.
+    const looksLikePhone = !isEmail && /^\+?[\d\s()-]{7,20}$/.test(raw);
+    const e164 = looksLikePhone ? this.normalizePhone(raw) : null;
     const id = isEmail ? raw.toLowerCase() : (e164 ?? raw.toLowerCase());
     const identifierType: 'email' | 'phone' | 'username' = isEmail
       ? 'email'
@@ -1359,7 +1368,7 @@ export class AuthService {
     return combined.slice(0, 30);
   }
 
-  private async generateUniqueUsername(
+   private async generateUniqueUsername(
     firstName: string,
     lastName: string,
   ): Promise<string> {

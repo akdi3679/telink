@@ -30,8 +30,9 @@ export class SessionsController {
     );
   }
 
-  @Delete(':id')
-  @UseGuards(SameDeviceGuard)
+   @Delete(':id')
+  @UseGuards(SameDeviceGuard, StepUpGuard)
+  @RequireStepUp()
   revoke(
     @CurrentUser() user: JwtPayload,
     @Param('id', new ParseUUIDPipe()) id: string,

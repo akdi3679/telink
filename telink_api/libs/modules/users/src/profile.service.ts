@@ -7,7 +7,6 @@ import {
 import { PrismaService, MedicalCryptoService } from '@telink/core';
 import { ProfileCompletionService } from './profile-completion.service';
 import { AuthService } from '@telink/modules/auth';
-
 @Injectable()
 export class ProfileService {
   constructor(
@@ -85,13 +84,17 @@ export class ProfileService {
     if (!role || !role.active) {
       throw new BadRequestException(`Invalid role: ${dto.role}`);
     }
-
     const jt = dto.jobTitle.trim();
+    const jtLower = jt.toLowerCase();
+    // Search preferred label (exact + case-insensitive) OR altLabels array
+    // OR the precomputed searchText column (contains preferred + alt labels).
     const jobTitle = await this.prisma.jobTitle.findFirst({
       where: {
         OR: [
           { preferred: jt },
           { preferred: { equals: jt, mode: 'insensitive' } },
+          { altLabels: { has: jt } },
+          { searchText: { contains: jtLower } },
         ],
       },
     });
@@ -99,11 +102,10 @@ export class ProfileService {
       throw new BadRequestException(`Unknown job title: ${dto.jobTitle}`);
     }
 
-    const username = await this.generateUniqueUsername(
+          const username = await this.generateUniqueUsername(
       dto.firstName,
       dto.lastName,
     );
-
     await this.prisma.$transaction(async (tx) => {
       await tx.profile.update({
         where: { userId },
@@ -120,11 +122,15 @@ export class ProfileService {
       await tx.userRole.deleteMany({ where: { userId } });
       await tx.userRole.create({ data: { userId, role: dto.role } });
 
+           // Create a primary education or experience row based on role.
+      // personal_use gets neither — it's a non-professional account type.
       if (dto.role === 'student') {
         await tx.userEducation.create({
           data: { userId, school: '', isPrimary: true },
         });
-      } else {
+      } else if (
+        ['employee', 'freelancer', 'entrepreneur', 'investor', 'organization', 'company', 'government'].includes(dto.role)
+      ) {
         await tx.userExperience.create({
           data: {
             userId,
@@ -135,12 +141,13 @@ export class ProfileService {
           },
         });
       }
+      // personal_use: no education or experience row created
     });
 
     return this.auth.reissueAccessTokenForSession(userId, sessionId);
   }
 
-  private async generateUniqueUsername(
+    private async generateUniqueUsername(
     firstName: string,
     lastName: string,
   ): Promise<string> {
@@ -182,6 +189,8 @@ export class ProfileService {
       candidate = base.slice(0, maxBase) + '_' + suffix;
     }
   }
+
+
   private safeUser(u: {
     id: string;
     phone: string;

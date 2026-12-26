@@ -44,8 +44,12 @@ async function bootstrap() {
   app.use(json({ limit: '1mb' }));
   app.use(urlencoded({ extended: true, limit: '1mb' }));
 
+   const corsOrigins = process.env.APP_CORS_ORIGINS?.split(',').map((s) => s.trim());
+  if (!corsOrigins || corsOrigins.length === 0) {
+    throw new Error('APP_CORS_ORIGINS must be set (comma-separated list)');
+  }
   app.enableCors({
-    origin: process.env.APP_CORS_ORIGINS?.split(',') ?? true,
+    origin: corsOrigins,
     credentials: true,
   });
 

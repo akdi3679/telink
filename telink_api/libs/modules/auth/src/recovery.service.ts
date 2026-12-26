@@ -99,14 +99,17 @@ export class RecoveryService {
       details: { count: RECOVERY_CODE_COUNT },
     });
 
-    if (user.email) {
+       if (user.email) {
+      // Send notification only — NEVER email the codes themselves.
+      // The codes are returned in the API response for the client to display.
+      // Emailing plaintext codes defeats the offline-second-factor premise.
       await this.email.send(
         user.email,
-        'Your Telink recovery codes',
-        `Hi,\n\nYou have generated new recovery codes for your Telink account.\n` +
-          `Save them somewhere safe. Each code can be used once.\n\n` +
-          `${this.formatCodes(codes)}\n\n` +
-          `If you did not request this, change your password immediately.\n\n` +
+        'Recovery codes generated for your Telink account',
+        `Hi,\n\nNew recovery codes were just generated for your Telink account.\n\n` +
+          `If you did this, the codes are displayed in the app — save them somewhere safe.\n\n` +
+          `If you did NOT do this, someone may have access to your account.\n` +
+          `Change your password immediately and review your active sessions.\n\n` +
           `- Telink Security`,
       );
     }

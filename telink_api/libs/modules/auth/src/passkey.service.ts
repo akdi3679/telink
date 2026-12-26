@@ -152,17 +152,18 @@ export class PasskeyService {
     return { ok: true };
   }
 
-  async beginAuthentication(identifier?: string) {
+   async beginAuthentication(identifier?: string) {
     let allowCredentials: {
       id: string;
       transports: AuthenticatorTransportFuture[];
     }[] = [];
 
     if (identifier) {
+      const normalizedId = identifier.trim().toLowerCase();
       const user = await this.prisma.user.findFirst({
-        where: identifier.includes('@')
-          ? { email: identifier.trim().toLowerCase() }
-          : { phone: identifier.trim() },
+        where: normalizedId.includes('@')
+          ? { email: normalizedId }
+          : { phone: normalizedId.startsWith('+') ? normalizedId : `+${normalizedId}` },
         include: { passkeys: true },
       });
       if (user && user.passkeys.length > 0) {
@@ -212,14 +213,14 @@ export class PasskeyService {
       throw BizErr.Unauthorized('Unknown passkey');
     }
 
-    let verification;
+        let verification;
     try {
       verification = await verifyAuthenticationResponse({
         response,
         expectedChallenge: stored.challenge,
         expectedOrigin: this.cfg.origins,
         expectedRPID: this.cfg.rpId,
-        requireUserVerification: false,
+        requireUserVerification: true,
         credential: {
           id: credentialRecord.credentialId,
           publicKey: new Uint8Array(credentialRecord.publicKey),
@@ -234,8 +235,16 @@ export class PasskeyService {
       throw BizErr.Unauthorized('Invalid passkey response');
     }
 
-    if (!verification.verified) {
+        if (!verification.verified) {
       throw BizErr.Unauthorized('Passkey not verified');
+    }
+
+    // Audit when UV was not performed (should not happen with requireUserVerification: true,
+    // but logged for defense-in-depth).
+    if (!verification.authenticationInfo.userVerified) {
+      this.logger.warn(
+        `Passkey authentication for user ${credentialRecord.userId} completed without user verification`,
+      );
     }
 
     await this.prisma.passkeyCredential.update({

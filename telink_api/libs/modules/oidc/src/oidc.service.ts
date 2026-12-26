@@ -30,17 +30,20 @@ export class OidcService implements OnModuleDestroy {
       this.config.get<string>('OIDC_BFF_REDIRECT_URI') ??
       `${this.config.get<string>('APP_URL') ?? 'http://localhost:3000'}/bff/auth/callback`;
 
-    this.provider = new Provider(issuer, {
+        this.provider = new Provider(issuer, {
       adapter: (name: string) => new OidcPrismaAdapter(this.prisma, name),
       jwks: this.signingKeys.getJwks(),
-      // TEMP: interactions.url disabled for devInteractions diagnosis
-      // interactions: {
-      //   url: (_ctx: unknown, interaction: { uid: string }): string => {
-      //     const appUrl =
-      //       this.config.get<string>('APP_URL') ?? 'http://localhost:3000';
-      //     return `${appUrl}/bff/auth/interact/${interaction.uid}`;
-      //   },
-      // },
+      // Custom interaction URL — routes login/consent through our BFF
+      // controller which verifies credentials via AuthService.login().
+      // devInteractions is DISABLED to prevent passwordless login via
+      // oidc-provider's built-in dev UI.
+      interactions: {
+        url: (_ctx: unknown, interaction: { uid: string }): string => {
+          const appUrl =
+            this.config.get<string>('APP_URL') ?? 'http://localhost:3000';
+          return `${appUrl}/bff/auth/interact/${interaction.uid}`;
+        },
+      },
       findAccount: async (
         _ctx: unknown,
         id: string,
@@ -108,8 +111,8 @@ export class OidcService implements OnModuleDestroy {
         },
       ],
       pkce: { required: () => true },
-      features: {
-        devInteractions: { enabled: true },
+            features: {
+        devInteractions: { enabled: false },
         introspection: { enabled: true },
         revocation: { enabled: true },
       },
