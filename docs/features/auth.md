@@ -161,16 +161,15 @@ Errors: 401 missing/invalid/expired token.
 - Email code: 6 digits, HMAC-SHA256 hashed, 10 min TTL, max 5 attempts
 - Signup token: short-lived (10 min) JWT with scope: "signup" - only accepted by /auth/signup/complete
 - Rate limit: signup start is capped at 3 per email per 15 min
-- Audit: (planned) every login, logout, failed attempt logged
+- Audit: every login, logout, failed attempt logged (see §9.2)
 - PII: emails are lowercased, phones are E.164-normalized
 
-Known gaps (being fixed in Phase 1.5):
-
-- No refresh token rotation
-- No replay detection
-- No device binding
-- No account lockout on repeated failures
-- No 2FA
+**Phase 1.5 closed all known gaps:**
+- ✅ Refresh token rotation (RFC 9700, §9.1)
+- ✅ Replay detection (§9.1)
+- ✅ Device binding via DPoP (RFC 9449, §9.9)
+- ✅ Account lockout on repeated failures (§9.7)
+- ✅ 2FA via passkeys (WebAuthn, §9.9) + step-up verification (§9.11)
 
 ## 6. Configuration
 
@@ -873,9 +872,9 @@ this brings us to MASVS L2 compliance.
 ### Notes
 
 - On Flutter Web, mobile-only packages are no-ops. The app still works.
-- On Android release builds, all 7 features activate.
-- On iOS release builds, 6 of 7 activate (screen capture is Android-only).
-
+- On Android release builds: 3 of 7 active (clipboard, storage audit, lifecycle wipe).
+  Jailbreak/screen capture/anti-debug/cert pinning are stubs or unconfigured.
+- On iOS release builds: 2 of 7 active (same limitations).
 ## 9.9 Passkeys (WebAuthn) - Backend (Phase 1.5f1)
 
 > Implemented 2026-10-06. Backend only.
